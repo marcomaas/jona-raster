@@ -33,6 +33,7 @@ jobs:
       - name: Layout in echten Rahmen
         run: python tests/run_layout_tests.py
 
-      # Projektspezifische Tests hier ergaenzen, zum Beispiel:
-      # - name: Rechenlogik
-      #   run: python tests/test_logic.py
+      - name: Fundus-Import (ohne Netz)
+        run: python tests/test_fundus_import.py
+
+      # Ende-zu-Ende (tests/test_e2e.py) laeuft nur lokal: braucht die Moderations-PIN.

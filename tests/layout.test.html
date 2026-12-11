@@ -22,12 +22,13 @@
  * ========================================================================= */
 
 /* Seiten, die geprüft werden. Jede einzeln teilbare Seite gehört hier hinein. */
-var PAGES = ['../index.html'];
+var PAGES = ['../index.html?probe', '../index.html?probe#buehne', '../index.html?probe#moderation'];
 
 /* Sichtbare Kästen, die sich nie überlagern und nie aus dem Sichtbereich ragen
  * dürfen. Nur echte Kästen eintragen — keine transparenten Container ohne
  * Zeigerereignisse, die bauartbedingt große Flächen einnehmen. */
-var BOXES = ['header.df', 'footer.df'];
+/* footer.df bewusst nicht: die Teilnehmerseite scrollt, die Fußzeile liegt dann regulär unter dem Rand. */
+var BOXES = ['header.df', '.buehne-steuer'];
 
 /* Optional: ein Element, das einen Mindestanteil des Rahmens einnehmen muss.
  * Für Karten und Diagramme gedacht — fängt den Fall, dass die Zoomstufe oder

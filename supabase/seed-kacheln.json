@@ -1,0 +1,290 @@
+[
+ {
+  "id": "passwoerter",
+  "titel": "Passwörter",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Lang schlägt kompliziert: 16 Zeichen und mehr, gern als Satz aus mehreren Wörtern",
+   "Für jeden Dienst ein eigenes Passwort",
+   "Prüfen, ob ein Konto in einem Datenleck steckt, etwa bei haveibeenpwned.com"
+  ],
+  "sort": 1
+ },
+ {
+  "id": "zwei-faktor",
+  "titel": "Zwei-Faktor-Authentifizierung",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Neben dem Passwort ein zweiter Nachweis, etwa ein Code oder ein Schlüssel",
+   "Authentifizierungs-App oder Sicherheitsschlüssel ist sicherer als SMS",
+   "Zuerst für Mail, Cloud und Social-Media-Konten einschalten"
+  ],
+  "sort": 2
+ },
+ {
+  "id": "passwortmanager",
+  "titel": "Passwortmanager",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Merkt sich lange, einzigartige Passwörter für alle Dienste",
+   "Ihr müsst euch nur noch ein Hauptpasswort merken",
+   "Füllt Passwörter nur auf der echten Seite aus und hilft so gegen Phishing"
+  ],
+  "sort": 3
+ },
+ {
+  "id": "passkeys",
+  "titel": "Passkeys",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Ersetzen das Passwort durch euer Gerät plus Fingerabdruck, Gesicht oder PIN",
+   "Lassen sich nicht abfischen, weil sie an die echte Website gebunden sind",
+   "Viele große Dienste bieten sie schon an"
+  ],
+  "sort": 4
+ },
+ {
+  "id": "phishing",
+  "titel": "Phishing erkennen",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Druck und Eile sind das wichtigste Warnsignal",
+   "Absender und Linkziel prüfen, bevor ihr klickt",
+   "Mit KI sind Phishing-Mails fehlerfrei und persönlich, Tippfehler taugen nicht mehr als Merkmal"
+  ],
+  "sort": 5
+ },
+ {
+  "id": "updates",
+  "titel": "Updates",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Updates schließen bekannte Sicherheitslücken",
+   "Automatische Updates für System, Browser und Apps einschalten",
+   "Geräte ohne Updates nicht mehr für Recherche nutzen"
+  ],
+  "sort": 6
+ },
+ {
+  "id": "backups",
+  "titel": "Backups",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Faustregel 3-2-1: drei Kopien, zwei Speicherarten, eine außer Haus",
+   "Synchronisieren ist kein Backup, gelöschte Dateien verschwinden überall",
+   "Eine Wiederherstellung einmal ausprobieren"
+  ],
+  "sort": 7
+ },
+ {
+  "id": "messenger",
+  "titel": "Verschlüsselte Messenger",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Ende-zu-Ende-verschlüsselt: Nur die Beteiligten des Gesprächs können mitlesen",
+   "Metadaten (wer, wann, mit wem) bleiben je nach Dienst sichtbar",
+   "Selbstlöschende Nachrichten für heikle Gespräche"
+  ],
+  "sort": 8
+ },
+ {
+  "id": "quellenschutz",
+  "titel": "Quellenschutz digital",
+  "bereich": "sicher",
+  "bereich_name": "Sicher",
+  "punkte": [
+   "Kontakt zu Quellen nicht über Dienstkonten oder fremde Geräte",
+   "Metadaten verraten oft mehr als der Inhalt",
+   "Dokumente vor der Veröffentlichung von Spuren bereinigen"
+  ],
+  "sort": 9
+ },
+ {
+  "id": "bildverifikation",
+  "titel": "Bildverifikation",
+  "bereich": "pruefen",
+  "bereich_name": "Prüfen",
+  "punkte": [
+   "Rückwärtssuche mit Google Lens oder TinEye",
+   "Ort und Zeit prüfen: Schatten, Wetter, Schilder, Kennzeichen",
+   "Die älteste Quelle eines Bildes finden"
+  ],
+  "sort": 10
+ },
+ {
+  "id": "foto-metadaten",
+  "titel": "Metadaten in Fotos",
+  "bereich": "pruefen",
+  "bereich_name": "Prüfen",
+  "punkte": [
+   "Fotos speichern Kamera, Zeit und oft den Ort (EXIF)",
+   "Soziale Netzwerke entfernen sie meist, Mail und Cloud nicht",
+   "Eigene Fotos vor der Weitergabe bereinigen, fremde auswerten"
+  ],
+  "sort": 11
+ },
+ {
+  "id": "deepfakes",
+  "titel": "Deepfakes erkennen",
+  "bereich": "pruefen",
+  "bereich_name": "Prüfen",
+  "punkte": [
+   "Gefälscht werden Bilder, Videos und Stimmen",
+   "Bei Anrufen mit geklonter Stimme über eine bekannte Nummer zurückrufen",
+   "Herkunft prüfen; Herkunftsnachweise wie Content Credentials helfen, wo vorhanden"
+  ],
+  "sort": 12
+ },
+ {
+  "id": "ki-eigene-daten",
+  "titel": "KI-Tools und eigene Daten",
+  "bereich": "ki",
+  "bereich_name": "KI souverän nutzen",
+  "punkte": [
+   "Was ihr hochladet, kann gespeichert und zum Training genutzt werden",
+   "Einstellungen prüfen, dienstliche Zugänge den privaten vorziehen",
+   "Daten von Quellen und Betroffenen nicht ohne Prüfung in Cloud-Werkzeuge, auch nicht in bezahlte"
+  ],
+  "sort": 13
+ },
+ {
+  "id": "lokale-modelle",
+  "titel": "Lokale Modelle",
+  "bereich": "ki",
+  "bereich_name": "KI souverän nutzen",
+  "punkte": [
+   "Laufen auf dem eigenen Rechner, Daten verlassen ihn nicht",
+   "Grundlage sind Open-Weight-Modelle",
+   "Kleiner und langsamer als die großen Cloud-Modelle"
+  ],
+  "sort": 14
+ },
+ {
+  "id": "transkription",
+  "titel": "Transkription lokal oder in der Cloud",
+  "bereich": "ki",
+  "bereich_name": "KI souverän nutzen",
+  "punkte": [
+   "Interviews in Minuten durchsuchbar",
+   "Für vertrauliche Gespräche lokal transkribieren",
+   "Namen und Zahlen immer an der Aufnahme prüfen"
+  ],
+  "sort": 15
+ },
+ {
+  "id": "tokenoptimierung",
+  "titel": "Tokenoptimierung",
+  "bereich": "ki",
+  "bereich_name": "KI souverän nutzen",
+  "punkte": [
+   "Token sind die Textbausteine, in die eine KI Sprache zerlegt",
+   "Über Schnittstellen wird pro Token bezahlt, in Abos zählen sie gegen das Nutzungslimit",
+   "Gezielte Anfragen sparen Geld und Zeit; Spannungsfeld: billig gegen gründlich"
+  ],
+  "sort": 16
+ },
+ {
+  "id": "geo",
+  "titel": "GEO",
+  "bereich": "ki",
+  "bereich_name": "KI souverän nutzen",
+  "punkte": [
+   "Generative Engine Optimization: in KI-Antworten vorkommen, nicht nur in Suchtreffern",
+   "Klare Struktur, belegte Fakten und Quellen helfen",
+   "Hintergrund: Wer die Antwort schon in der KI liest, klickt seltener auf die Quelle"
+  ],
+  "sort": 17
+ },
+ {
+  "id": "prompt-sammlung",
+  "titel": "Prompt-Sammlung",
+  "bereich": "ki",
+  "bereich_name": "KI souverän nutzen",
+  "punkte": [
+   "Gute Anweisungen aufheben und wiederverwenden",
+   "Bausteine: Rolle, Ziel, Format, Beispiel",
+   "Im Team teilen statt jedes Mal neu erfinden"
+  ],
+  "sort": 18
+ },
+ {
+  "id": "single-source-of-truth",
+  "titel": "Single Source of Truth",
+  "bereich": "ordnung",
+  "bereich_name": "Ordnung",
+  "punkte": [
+   "Für jede Information genau eine verbindliche Stelle",
+   "Keine Kopien, die auseinanderlaufen",
+   "Grundlage dafür, dass eine KI mit aktuellen Daten arbeitet"
+  ],
+  "sort": 19
+ },
+ {
+  "id": "wissensablage",
+  "titel": "Wissensablage",
+  "bereich": "ordnung",
+  "bereich_name": "Ordnung",
+  "punkte": [
+   "Ein Ort für Notizen, Recherchen und Links",
+   "Durchsuchbar und mit KI befragbar",
+   "Ordnung schlägt Menge"
+  ],
+  "sort": 20
+ },
+ {
+  "id": "tab-chaos",
+  "titel": "Tab-Chaos",
+  "bereich": "ordnung",
+  "bereich_name": "Ordnung",
+  "punkte": [
+   "Offene Tabs sind ein schlechtes Gedächtnis",
+   "Leseliste oder Ablage statt 80 offener Tabs",
+   "Tab-Gruppen je Recherche"
+  ],
+  "sort": 21
+ },
+ {
+  "id": "mail-kalender-automatik",
+  "titel": "Mail- und Kalenderautomatik",
+  "bereich": "ordnung",
+  "bereich_name": "Ordnung",
+  "punkte": [
+   "Filter und Regeln sortieren vor",
+   "KI fasst lange Verläufe zusammen und schreibt Entwürfe",
+   "Senden entscheidet ihr selbst"
+  ],
+  "sort": 22
+ },
+ {
+  "id": "cloud-freigaben",
+  "titel": "Cloud-Speicher und Freigaben",
+  "bereich": "ordnung",
+  "bereich_name": "Ordnung",
+  "punkte": [
+   "„Jede Person mit dem Link“ heißt öffentlich",
+   "Regelmäßig prüfen, wer worauf Zugriff hat",
+   "Sensibles verschlüsselt ablegen"
+  ],
+  "sort": 23
+ },
+ {
+  "id": "eigenes-cockpit",
+  "titel": "Eigenes Cockpit bauen",
+  "bereich": "ordnung",
+  "bereich_name": "Ordnung",
+  "punkte": [
+   "Mit Vibecoding eine eigene Übersichtsseite bauen",
+   "Termine, Aufgaben und Quellen an einem Ort",
+   "Klein anfangen, mit einem echten eigenen Problem"
+  ],
+  "sort": 24
+ }
+]

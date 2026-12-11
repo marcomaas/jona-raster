@@ -1,11 +1,18 @@
 {
-  "slug": "SLUG",
-  "name": "PROJEKTTITEL",
-  "description": "EIN SATZ, WAS DIESE ANWENDUNG ZEIGT.",
-  "status": "entwurf",
+  "slug": "jona-raster",
+  "name": "Sicher und souverän arbeiten: Begriffe-Raster",
+  "description": "Begriffe-Raster mit offenen Fragen der Gruppe und Live-Abstimmung für Marcos Seminarblock in der JONA-Starterwoche (KAS, Bad Honnef, 12.12.2026).",
+  "url": "https://marcomaas.github.io/jona-raster/",
+  "hosting": "GitHub Pages (Vercel-Team ist Hobby, Nutzung ist kommerziell)",
+  "repo": "https://github.com/marcomaas/jona-raster",
+  "status": "aktiv",
   "owner": "marco",
-  "created": "JJJJ-MM-TT",
-  "data_sources": [],
-  "commercial": false,
-  "review_after": "JJJJ-MM-TT"
+  "created": "2026-12-11",
+  "data_sources": [
+    "Begriffe und Erläuterungen: Marco Maas (Begriffe-Raster der JONA-Starterwoche)",
+    "Vorschläge und Stimmen der Teilnehmenden, anonym je Gerät (Supabase, eu-central-1, Tabellen jona_*)"
+  ],
+  "commercial": true,
+  "review_after": "2026-12-31",
+  "note": "Zweck mit dem Seminar am 12.12.2026 erfüllt. Daten in den jona_*-Tabellen erst auf Marcos Ansage löschen."
 }

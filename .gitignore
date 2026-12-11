@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 .vercel
 .DS_Store
+tests/letzter-lauf-*.png
+__pycache__/

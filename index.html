@@ -2,97 +2,148 @@
 <html lang="de">
 <head>
 	<meta charset="utf-8">
-
-	<!-- ============================================================
-	     ANPASSEN: Titel, Beschreibung und Adresse.
-	     Die og-Angaben MÜSSEN absolut sein und auf jeder einzeln teilbaren
-	     Seite stehen. Vorschau-Crawler von LinkedIn, Bluesky und Mastodon
-	     führen kein JavaScript aus — eine Weiterleitungsseite erzeugt eine
-	     leere Vorschaukarte.
-	     ============================================================ -->
-	<title>PROJEKTTITEL — Datenfreunde</title>
+	<title>Sicher und souverän arbeiten: Begriffe-Raster</title>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<meta name="description" content="EIN SATZ, WAS DIESE ANWENDUNG ZEIGT.">
-	<meta name="author" content="Datenfreunde">
+	<meta name="description" content="Begriffe zum sicheren und souveränen digitalen Arbeiten ansehen, offene Fragen sammeln und gemeinsam abstimmen, was als Nächstes besprochen wird. JONA-Starterwoche 2026.">
+	<meta name="author" content="Marco Maas">
+	<meta name="robots" content="noindex">
 
-	<meta property="og:title" content="PROJEKTTITEL">
+	<meta property="og:title" content="Sicher und souverän arbeiten: Begriffe-Raster">
 	<meta property="og:type" content="website">
-	<meta property="og:description" content="EIN SATZ, WAS DIESE ANWENDUNG ZEIGT.">
-	<meta property="og:image" content="https://SLUG.apps.datenfreunde.com/assets/img/preview.png">
-	<meta property="og:url" content="https://SLUG.apps.datenfreunde.com/">
-	<meta name="twitter:card" content="summary_large_image">
+	<meta property="og:description" content="Begriffe ansehen, offene Fragen sammeln, abstimmen, was als Nächstes besprochen wird.">
+	<meta property="og:image" content="https://marcomaas.github.io/jona-raster/assets/img/icon-180.png">
+	<meta property="og:url" content="https://marcomaas.github.io/jona-raster/">
+	<meta name="twitter:card" content="summary">
 
-	<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
-	<link rel="stylesheet" href="assets/vendor/fonts/fonts.css">
+	<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+	<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+	<!-- Schriften nicht blockierend: im Seminar-WLAN darf ein langsamer Schriftserver die Seite nicht aufhalten. -->
+	<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&amp;display=swap" media="print" onload="this.media='all'">
+	<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700&amp;display=swap" media="print" onload="this.media='all'">
 	<link rel="stylesheet" href="assets/css/base.css">
 	<link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
 
 <header class="df">
-	<a class="brand" href="https://www.datenfreunde.com/" target="_blank" rel="noopener" title="Datenfreunde">
-		<img src="assets/img/df-logo.svg" alt="Datenfreunde">
-	</a>
-	<h1><span class="subject">SCHLÜSSELWORT</span> restlicher Titel</h1>
+	<span class="brand">Marco Maas</span>
+	<h1>JONA-Starterwoche · Sicher und souverän arbeiten</h1>
 	<nav>
 		<ul>
-			<li><a id="button-info" href="javascript:;">Info &amp; Quellen</a></li>
-			<li><a href="./beispiel.html">Einbetten</a></li>
+			<li><button type="button" class="btn klein" id="button-info">Info</button></li>
 		</ul>
 	</nav>
 </header>
 
 <main id="main">
-
-	<!-- ============================================================
-	     ANPASSEN: Hier kommt die eigentliche Anwendung hin.
-	     ============================================================ -->
 	<div id="app">
-		<p style="padding: var(--spacing-md)">
-			Platzhalter. Der Inhalt gehört hierher.
-		</p>
+
+		<!-- 1. Teilnehmende -->
+		<section class="ansicht" id="ansicht-teilnehmende" aria-label="Begriffe-Raster">
+			<div class="intro">
+				<div>
+					<h2>Begriffe-Raster</h2>
+					<p>Tippt einen Begriff an, um die Erläuterung zu sehen. Was fehlt euch? Schlagt eigene Themen oder Fragen vor.</p>
+				</div>
+				<button type="button" class="btn primaer" id="knopf-vorschlagen">＋ Thema vorschlagen</button>
+			</div>
+			<div class="banner" id="banner" hidden aria-live="polite"></div>
+			<div id="raster-wurzel"><p class="leer">Lade Begriffe …</p></div>
+			<p class="netz" id="netz" aria-live="polite"></p>
+		</section>
+
+		<!-- 2. Bühne / Beamer -->
+		<section class="ansicht" id="ansicht-buehne" hidden aria-label="Bühne">
+			<div class="buehne">
+				<div class="qr"><div id="qr"></div></div>
+				<div>
+					<div class="kicker">Mitmachen · JONA-Starterwoche</div>
+					<h2>Was besprechen wir als Nächstes?</h2>
+					<div class="adresse" id="buehne-adresse"></div>
+					<div class="zaehler">
+						<div class="zahl"><span id="b-geraete">0</span><small>Geräte dabei</small></div>
+						<div class="zahl"><span id="b-stimmen">0</span><small>Stimmen</small></div>
+						<div class="zahl"><span id="b-themen">0</span><small>Themen aus der Gruppe</small></div>
+					</div>
+					<div class="status" id="b-status">Gleich geht es los</div>
+				</div>
+			</div>
+			<div class="buehne-steuer">
+				<button type="button" class="btn klein" id="b-ton" aria-pressed="false">Ton: aus</button>
+				<button type="button" class="btn klein" id="b-aktion" hidden></button>
+			</div>
+			<div class="show" id="show" hidden>
+				<div class="kopf"><h2 id="show-titel">Das Ergebnis</h2><span id="show-info"></span></div>
+				<div class="balkenbahn" id="balkenbahn"></div>
+				<div class="spannung" id="spannung"></div>
+			</div>
+			<div class="tafel" id="tafel" hidden>
+				<canvas id="konfetti"></canvas>
+				<div class="karte">
+					<div class="band"><span><span class="stern">★</span> Gewählt <span class="stern">★</span></span><span id="tafel-runde"></span></div>
+					<div class="inhalt">
+						<div><span class="bereichsmarke" id="tafel-bereich"></span><div class="titel" id="tafel-titel"></div></div>
+						<div class="medaille"><div><b id="tafel-stimmen">0</b><span id="tafel-stimmen-wort">Stimmen</span></div></div>
+					</div>
+					<div class="gleich" id="tafel-gleich" hidden></div>
+					<div class="erl" id="tafel-erl"></div>
+				</div>
+			</div>
+		</section>
+
+		<!-- 3. Moderation -->
+		<section class="ansicht mod" id="ansicht-moderation" hidden aria-label="Moderation">
+			<form class="pin" id="pin-form">
+				<h2>Moderation</h2>
+				<label for="pin-eingabe">PIN</label>
+				<input id="pin-eingabe" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12">
+				<div class="knopfzeile"><button class="btn primaer" type="submit">Anmelden</button></div>
+				<p class="meldung" id="pin-meldung"></p>
+			</form>
+			<div id="mod-inhalt" hidden></div>
+		</section>
+
 	</div>
 
-	<!-- Info-Kasten. Trägt Quellen, Grenzen der Darstellung und die
-	     Pflichtangaben. Bleibt auch im eingebetteten Zustand erreichbar,
-	     wenn die Anwendung einen Verweis darauf an einer Stelle setzt, die
-	     im Rahmen sichtbar ist — siehe README. -->
+	<dialog class="vorschlag" id="dialog-vorschlag">
+		<form method="dialog" id="vorschlag-form">
+			<h2>Was fehlt euch?</h2>
+			<p>Bis zu drei Themen oder Fragen, die ihr heute klären wollt. Sie erscheinen sofort bei allen als Kachel „aus der Gruppe“, ohne Namen.</p>
+			<div id="vorschlag-felder"></div>
+			<p class="meldung" id="vorschlag-meldung"></p>
+			<div class="knopfzeile">
+				<button class="btn primaer" type="submit" value="senden" id="vorschlag-senden">Abschicken</button>
+				<button class="btn" type="button" id="vorschlag-spaeter">Jetzt nicht</button>
+			</div>
+		</form>
+	</dialog>
+
 	<div id="info" class="overlay" hidden>
-		<h2>Was diese Anwendung zeigt</h2>
-		<p>ANPASSEN: Was sie zeigt, woraus, und was sie ausdrücklich nicht zeigt.</p>
+		<h2>Was diese Seite macht</h2>
+		<p>Das Begriffe-Raster gehört zum Seminarblock „Digital, souverän und sicher arbeiten“ der JONA-Starterwoche (Konrad-Adenauer-Stiftung, Bad Honnef, 12.12.2026). Ihr seht die Begriffe mit Erläuterung, könnt eigene Themen oder Fragen vorschlagen und in Abstimmungsrunden wählen, was wir als Nächstes besprechen.</p>
 
-		<h3>Grenzen der Darstellung</h3>
-		<p>
-			ANPASSEN. Interpolierte Werte, Erfassungsgrenzen, Stichtage — alles, was ein Leser
-			für eine faire Einordnung braucht. Diese Zeile nicht leer lassen: fehlende Grenzen
-			sind der häufigste Weg, mit korrekten Daten falsche Aussagen zu erzeugen.
-		</p>
+		<h3>Grenzen</h3>
+		<p>Die Abstimmung ist anonym und erfasst keine Namen. Ein Gerät zählt als eine Person: Es bekommt beim ersten Aufruf eine zufällige Kennung im Browserspeicher. Wer den Browserspeicher löscht oder ein zweites Gerät nimmt, kann ein zweites Mal abstimmen. Das Ergebnis ist ein Stimmungsbild für die Seminarplanung, keine belastbare Wahl.</p>
+		<p>Vorschläge erscheinen sofort bei allen. Die Moderation kann sie ausblenden oder umformulieren.</p>
 
-		<h3>Quellen und Lizenzen</h3>
-		<p>ANPASSEN: Datenquelle mit Lizenz, Kartengrundlage, sonstige Zulieferungen.</p>
-		<p>
-			Diese Anwendung steht unter
-			<a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.
-		</p>
-		<p>Diese Seite bindet keine Zähldienste ein und setzt keine Cookies.</p>
-		<p>
-			Herausgeber und verantwortlich für den Inhalt:
-			<a href="https://www.datenfreunde.com/impressum" target="_blank" rel="noopener">Impressum der Datenfreunde</a>
-		</p>
+		<h3>Daten</h3>
+		<p>Gespeichert werden Kacheln, Vorschläge, Stimmen und die zufällige Gerätekennung, auf einem Server von Supabase in der EU. Es gibt keine Zähldienste und keine Cookies. Die Daten werden nach dem Seminar gelöscht.</p>
+
+		<h3>Herausgeber</h3>
+		<p>Herausgeber und verantwortlich für den Inhalt: Marco Maas ·
+			<a href="https://www.datenfreunde.com/impressum" target="_blank" rel="noopener">Impressum</a></p>
 		<p><a href="javascript:;" class="overlay-close btn">Schließen</a></p>
 	</div>
-
 </main>
 
-<!-- Pflichtangaben. Bei einer randlosen Anwendung ohne Fußzeile gehört der
-     Impressum-Verweis stattdessen in die Herkunfts- oder Attributionszeile —
-     sie ist dort die faktische Fußzeile und bleibt im Rahmen sichtbar. -->
 <footer class="df">
+	Herausgeber und verantwortlich für den Inhalt: Marco Maas ·
 	<a href="https://www.datenfreunde.com/impressum" target="_blank" rel="noopener">Impressum</a> ·
-	<a href="javascript:;" id="footer-info">Quellen und Lizenzen</a> ·
-	<a href="https://www.datenfreunde.com/" target="_blank" rel="noopener">Datenfreunde</a>
+	<a href="javascript:;" id="footer-info">Info und Grenzen</a>
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>
+<script src="assets/js/config.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>
