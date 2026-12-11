@@ -193,12 +193,32 @@
 		}
 
 		var filter = "alle", ersteDarstellung = true, gesehen = null, frisch = {};
+		/* Abstimmen in zwei Schritten: Antippen wählt aus (lokal, je Runde gespeichert), Senden zählt. */
+		var auswahl = [], auswahlRunde = null, sendetGerade = false, leistenMeldung = "";
+		function auswahlSchluessel() { return "jona_auswahl_" + (lage && lage.runde ? lage.runde.id : "x"); }
+		function auswahlSpeichern() { try { localStorage.setItem(auswahlSchluessel(), JSON.stringify(auswahl)); } catch (e) { /* egal */ } }
+		function auswahlAbgleichen() {
+			var rid = lage.phase === "abstimmung" && lage.runde ? lage.runde.id : null;
+			if (rid === auswahlRunde) return;
+			auswahlRunde = rid; leistenMeldung = "";
+			auswahl = (lage.meine_stimmen || []).slice();
+			if (rid !== null && !VORSCHAU_ECHT) {
+				try { var x = JSON.parse(localStorage.getItem(auswahlSchluessel()) || "null"); if (Array.isArray(x)) auswahl = x; } catch (e) { /* egal */ }
+			}
+			var gueltig = {}; kacheln.forEach(function (k) { if (!k.besprochen) gueltig[k.id] = true; });
+			auswahl = auswahl.filter(function (id) { return gueltig[id]; });
+		}
+		function maxStimmen() { return (lage.runde && lage.runde.stimmen_pro_person) || lage.stimmen_pro_person; }
+		function gleich(a, b) { return a.length === b.length && a.every(function (x) { return b.indexOf(x) !== -1; }); }
+
 		function render() {
 			if (!lage) return;
-			var meine = lage.meine_stimmen || [];
+			auswahlAbgleichen();
 			var abst = lage.phase === "abstimmung";
+			var meine = abst ? auswahl : (lage.meine_stimmen || []);
 			var sig = JSON.stringify([version, lage.phase, meine, lage.runde && lage.runde.id, lage.stimmen_pro_person, filter]);
 			renderBanner();
+			renderLeiste();
 			if (sig === signatur) return;
 			var einflug = ersteDarstellung || signatur.indexOf('"' + filter + '"]') === -1;
 			signatur = sig;
@@ -222,19 +242,17 @@
 				var gew = meine.indexOf(k.id) !== -1;
 				var neu = frisch[k.id] && Date.now() - frisch[k.id] < 20000;
 				var gruppe = k.herkunft === "gruppe";
-				var cls = "kachel b-" + k.bereich + (gruppe ? " von-gruppe" : "") + (neu ? " neu" : "") + (k.besprochen ? " besprochen" : "") + (gew ? " gewaehlt" : "");
+				var waehlbar = abst && !k.besprochen;
+				var cls = "kachel b-" + k.bereich + (gruppe ? " von-gruppe" : "") + (neu ? " neu" : "") + (k.besprochen ? " besprochen" : "") + (gew ? " gewaehlt" : "") + (waehlbar ? " waehlbar" : "");
 				html += '<div class="' + cls + '" data-id="' + esc(k.id) + '" style="--i:' + i + '">' +
-					'<button type="button" class="kachel-kopf" aria-haspopup="dialog">' +
+					'<button type="button" class="kachel-kopf"' + (waehlbar ? ' aria-pressed="' + gew + '" aria-label="' + (gew ? "Auswahl aufheben: " : "Auswählen: ") + esc(k.titel) + '"' : ' aria-haspopup="dialog"') + ">" +
 					'<span class="feld">' + ikon(ikonFuer(k)) + "</span>" +
 					'<span class="titel">' + esc(k.titel) + "</span></button>" +
 					'<div class="kachel-text" hidden>' + erlHtml(k.erlaeuterung) + "</div>" +
 					(neu ? '<span class="neu-marke">neu!</span>' : gruppe ? '<span class="neu-marke ruhig">Gruppe</span>' : "") +
-					(gew ? '<span class="haken" aria-hidden="true">✓</span>' : "");
-				if (abst && !k.besprochen) {
-					html += '<button type="button" class="stimm-knopf" data-stimme="' + esc(k.id) + '" aria-label="' + (gew ? "Stimme zurücknehmen: " : "Stimme geben: ") + esc(k.titel) + '">' +
-						'<span class="pille">' + (gew ? "Deine Stimme" : "Stimme geben") + "</span></button>" +
-						'<button type="button" class="kachel-info" data-info="' + esc(k.id) + '" aria-label="Erläuterung">i</button>';
-				}
+					(gew ? '<span class="haken" aria-hidden="true">✓</span>' : "") +
+					(waehlbar ? '<span class="pille" aria-hidden="true">' + (gew ? "Gewählt" : "Antippen") + "</span>" : "") +
+					'<button type="button" class="kachel-info" data-info="' + esc(k.id) + '" aria-label="Erläuterung zu ' + esc(k.titel) + '"><span>i</span></button>';
 				html += "</div>";
 			});
 			wurzel.innerHTML = html + "</div>";
@@ -246,12 +264,9 @@
 			var k = kacheln.filter(function (x) { return x.id === id; })[0];
 			if (!k) return;
 			var d = $("detail");
-			var abst = lage.phase === "abstimmung" && !k.besprochen && !VORSCHAU_ECHT;
-			var gew = (lage.meine_stimmen || []).indexOf(id) !== -1;
 			d.innerHTML = '<div class="detail-karte b-' + esc(k.bereich) + (k.herkunft === "gruppe" ? " von-gruppe" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(k.titel) + '">' +
 				'<div class="detail-kopf">' + ikon(ikonFuer(k)) + "<small>" + esc(BEREICH_NAME[k.bereich] || "") + (k.herkunft === "gruppe" ? " · aus der Gruppe" : "") + "</small><h2>" + esc(k.titel) + "</h2></div>" +
 				'<div class="detail-text">' + erlHtml(k.erlaeuterung) + "</div>" +
-				(abst ? '<button type="button" class="btn stimm-knopf gross' + (gew ? "" : " primaer") + '" data-stimme="' + esc(id) + '">' + (gew ? "✓ Deine Stimme · zurücknehmen" : "Stimme geben") + "</button>" : "") +
 				'<p class="detail-zu">Zum Schließen tippen</p></div>';
 			if (quelle && BEWEGUNG) {
 				var r = quelle.getBoundingClientRect();
@@ -262,11 +277,7 @@
 			d.classList.remove("auf"); void d.offsetWidth; d.classList.add("auf");
 		}
 		function detailZu() { $("detail").hidden = true; }
-		$("detail").addEventListener("click", function (evt) {
-			var sk = evt.target.closest(".stimm-knopf");
-			if (sk) { stimme(sk); setTimeout(detailZu, 250); return; }
-			detailZu();
-		});
+		$("detail").addEventListener("click", detailZu);
 		document.addEventListener("keydown", function (evt) { if (evt.key === "Escape") detailZu(); });
 
 		function cdHtml() {
@@ -288,18 +299,13 @@
 				letzterEndspurt = lage.endspurt_seit;
 			} else if (letzterEndspurt === null) letzterEndspurt = lage.endspurt_seit || "";
 			if (p === "abstimmung") {
-				var uebrig = Math.max(0, max - meine.length);
-				var punkte = "";
-				for (var i = 0; i < max; i++) punkte += '<i class="' + (i < meine.length ? "voll" : "") + '"></i>';
 				var r = restSek(lage.countdown_ende);
 				cls = "banner laeuft";
 				html = '<div class="reihe"><div><strong>Abstimmung läuft · Runde ' + esc(lage.runde.nr) + "</strong>" +
 					(r !== null && r <= 0 ? "Die Zeit ist um. Gleich kommt die Auflösung." :
-						uebrig ? "Noch " + uebrig + " von " + max + " " + stimmenWort(max) + ". Drück auf „Stimme geben“." :
-							"Alle " + max + " " + stimmenWort(max) + " vergeben. Zurücknehmen geht bis zum Stopp.") +
-					' <span class="punkte" aria-hidden="true">' + punkte + "</span></div>" + cdHtml() + "</div>" +
-					(Date.now() < endspurtBis ? '<span class="flash">ENDSPURT!</span>' : "") +
-					'<div class="meldung fehler" id="stimm-meldung"></div>';
+						"Tippe " + (max === 1 ? "ein Thema" : "bis zu " + max + " Themen") + " an, dann unten auf „Senden“.") +
+					"</div>" + cdHtml() + "</div>" +
+					(Date.now() < endspurtBis ? '<span class="flash">ENDSPURT!</span>' : "");
 			} else if (p === "gestoppt") {
 				cls = "banner spannung-h";
 				html = '<strong>Abstimmung beendet</strong>Auflösung auf der Leinwand. Schaut nach vorn!<div class="trommel" aria-hidden="true"><i></i><i></i><i></i></div>';
@@ -362,32 +368,76 @@
 			if (chip) { filter = chip.getAttribute("data-filter"); render(); return; }
 			var info = evt.target.closest(".kachel-info");
 			if (info) { detailAuf(info.getAttribute("data-info"), info.closest(".kachel")); return; }
-			var sk = evt.target.closest(".stimm-knopf");
-			if (sk) { stimme(sk); return; }
 			var kopf = evt.target.closest(".kachel-kopf");
-			if (kopf) detailAuf(kopf.parentNode.getAttribute("data-id"), kopf.parentNode);
+			if (!kopf) return;
+			var kid = kopf.parentNode.getAttribute("data-id");
+			if (kopf.parentNode.classList.contains("waehlbar") && !VORSCHAU_ECHT) waehlen(kid);
+			else detailAuf(kid, kopf.parentNode);
 		});
 
-		function stimme(sk) {
-			{
-				if (VORSCHAU_ECHT) { detailAuf(sk.getAttribute("data-stimme"), sk.closest(".kachel")); return; }
-				var id = sk.getAttribute("data-stimme");
-				var gew = (lage.meine_stimmen || []).indexOf(id) !== -1;
-				sk.disabled = true;
-				rpc(gew ? "jona_zuruecknehmen" : "jona_abstimmen", { p_geraet: gid, p_kachel: id }).then(function (r) {
-					if (!r.ok) { var m = $("stimm-meldung"); if (m) m.textContent = fehlerText(r); sk.disabled = false; vibriere(200); }
-					else {
-						if (gew) lage.meine_stimmen = lage.meine_stimmen.filter(function (x) { return x !== id; });
-						else {
-							lage.meine_stimmen = (lage.meine_stimmen || []).concat([id]);
-							var k = kacheln.filter(function (x) { return x.id === id; })[0];
-							bestaetigen(k ? k.titel : "");
-						}
-						render();
-					}
-					pol.jetzt();
-				}).catch(function () { sk.disabled = false; var m = $("stimm-meldung"); if (m) m.textContent = "Keine Verbindung. Bitte noch einmal tippen."; });
-			}
+		function waehlen(id) {
+			var r = restSek(lage.countdown_ende);
+			if (r !== null && r <= 0) { leistenMeldung = fehlerText({ fehler: "zeit_um" }); renderLeiste(); return; }
+			var max = maxStimmen();
+			if (auswahl.indexOf(id) !== -1) { auswahl = auswahl.filter(function (x) { return x !== id; }); vibriere(30); }
+			else if (auswahl.length >= max) {
+				leistenMeldung = "Du hast schon " + max + " gewählt. Tipp eine Auswahl an, um sie aufzuheben.";
+				vibriere([40, 60, 40]); renderLeiste(); return;
+			} else { auswahl = auswahl.concat([id]); vibriere(50); }
+			leistenMeldung = "";
+			auswahlSpeichern();
+			render();
+		}
+
+		function renderLeiste() {
+			var l = $("auswahl-leiste");
+			var abst = lage && lage.phase === "abstimmung";
+			l.hidden = !abst;
+			document.body.classList.toggle("mit-leiste", !!abst);
+			if (!abst) return;
+			var max = maxStimmen(), gesendet = lage.meine_stimmen || [];
+			var titel = {}; kacheln.forEach(function (k) { titel[k.id] = k.titel; });
+			var synchron = gleich(auswahl, gesendet);
+			var status, scls;
+			if (sendetGerade) { status = "Wird gesendet …"; scls = "laeuft"; }
+			else if (synchron && gesendet.length) { status = "Gesendet ✓ – du kannst bis zum Stopp ändern und erneut senden"; scls = "gut"; }
+			else if (gesendet.length || auswahl.length) { status = "Nicht gesendet"; scls = "offen"; }
+			else { status = "Noch nichts gewählt"; scls = ""; }
+			var html = '<div class="leiste-kopf"><b>Deine Auswahl</b><span class="zaehler">' + auswahl.length + " von " + max + "</span></div>" +
+				'<div class="leiste-chips">' + (auswahl.length ? auswahl.map(function (id) { return "<span>" + esc(titel[id] || id) + "</span>"; }).join("") : '<em>Tippe auf eine Kachel</em>') + "</div>" +
+				'<div class="leiste-fuss"><span class="status ' + scls + '" id="leiste-status">' + status + "</span>" +
+				'<button type="button" class="btn primaer senden" id="senden"' + ((synchron && gesendet.length) || sendetGerade || VORSCHAU_ECHT || (!auswahl.length && !gesendet.length) ? " disabled" : "") + ">Senden</button></div>" +
+				'<div class="meldung fehler" id="stimm-meldung">' + esc(leistenMeldung) + "</div>";
+			if (l.getAttribute("data-html") !== html) { l.innerHTML = html; l.setAttribute("data-html", html); }
+		}
+
+		$("auswahl-leiste").addEventListener("click", function (evt) { if (evt.target.closest("#senden")) senden(); });
+
+		function senden() {
+			if (sendetGerade || VORSCHAU_ECHT) return;
+			var gesendet = (lage.meine_stimmen || []).slice(), ziel = auswahl.slice();
+			var weg = gesendet.filter(function (id) { return ziel.indexOf(id) === -1; });
+			var dazu = ziel.filter(function (id) { return gesendet.indexOf(id) === -1; });
+			sendetGerade = true; leistenMeldung = ""; renderLeiste();
+			var kette = Promise.resolve(), fehler = null, neuGezaehlt = 0;
+			weg.forEach(function (id) {
+				kette = kette.then(function () { return rpc("jona_zuruecknehmen", { p_geraet: gid, p_kachel: id }).then(function (r) {
+					if (r.ok || !r.fehler) gesendet = gesendet.filter(function (x) { return x !== id; }); else fehler = r;
+				}); });
+			});
+			dazu.forEach(function (id) {
+				kette = kette.then(function () { if (fehler) return; return rpc("jona_abstimmen", { p_geraet: gid, p_kachel: id }).then(function (r) {
+					if (r.ok || r.fehler === "schon_gestimmt") { gesendet.push(id); neuGezaehlt++; } else fehler = r;
+				}); });
+			});
+			kette.catch(function () { fehler = { fehler: "netz" }; }).then(function () {
+				sendetGerade = false;
+				lage.meine_stimmen = gesendet;
+				if (fehler) { leistenMeldung = fehler.fehler === "netz" ? "Keine Verbindung. Bitte noch einmal senden." : fehlerText(fehler); vibriere(200); }
+				else if (neuGezaehlt || weg.length) bestaetigen(ziel.length === 1 ? "1 Thema gezählt" : ziel.length + " Themen gezählt");
+				signatur = ""; render();
+				pol.jetzt();
+			});
 		}
 
 		/* Vorschlagsdialog: der erste Spielzug */
@@ -488,14 +538,16 @@
 	/* =====================================================================
 	 * 2. BÜHNE: Fernsehquiz-Studio
 	 * ================================================================== */
-	var show = { gestartet: false, lokal: true, fern: true, laut: 80, pulsAn: false };
+	var show = { gestartet: false, lokal: true, fern: true, laut: 80, pulsAn: false, atmoLokal: true, atmoFern: true, geduckt: false };
 	function tonAktiv() { return show.gestartet && show.lokal && show.fern && !!window.Klang; }
 	function klang(name) {
 		if (!tonAktiv()) return 0;
 		try { return window.Klang.spiele(name) || 0; } catch (e) { return 0; }
 	}
-	function pulsSetzen(an) {
-		an = !!an && tonAktiv();
+	/* Atmo (Spannungsteppich) läuft unabhängig von der Phase, sobald die Show gestartet ist.
+	 * Bei Trommelwirbel und Gewinnerfanfare setzt er kurz aus (geduckt). */
+	function pulsSetzen() {
+		var an = tonAktiv() && show.atmoLokal && show.atmoFern && !show.geduckt;
 		if (an === show.pulsAn) return;
 		show.pulsAn = an;
 		try { if (window.Klang) window.Klang.puls(an); } catch (e) { /* egal */ }
@@ -602,19 +654,36 @@
 			show.gestartet = true; show.lokal = true;
 			$("start-schicht").hidden = true;
 			if (window.Klang) { try { window.Klang.lautstaerke(show.laut / 100); } catch (e) { /* egal */ } }
-			klang("auftakt");
+			klang("stimme");
 			tonKnopfZeigen();
-			if (lage) pulsSetzen(lage.phase === "abstimmung");
+			pulsSetzen();
 		}
 		$("b-start").addEventListener("click", showStarten);
 		tonKnopf.addEventListener("click", function () {
 			if (!show.gestartet) { showStarten(); return; }
 			show.lokal = !show.lokal;
 			tonKnopfZeigen();
-			pulsSetzen(lage && lage.phase === "abstimmung");
+			pulsSetzen();
 			if (show.lokal) klang("stimme");
 		});
 		tonKnopfZeigen();
+		var atmoKnopf = $("b-atmo");
+		function atmoKnopfZeigen() {
+			var an = show.atmoLokal && show.atmoFern;
+			atmoKnopf.textContent = !show.atmoFern ? "Atmo: aus (Moderation)" : an ? "Atmo: an" : "Atmo: aus";
+			atmoKnopf.setAttribute("aria-pressed", an ? "true" : "false");
+		}
+		atmoKnopf.addEventListener("click", function () {
+			if (!show.gestartet) { showStarten(); return; }
+			show.atmoLokal = !show.atmoLokal;
+			atmoKnopfZeigen(); pulsSetzen();
+		});
+		atmoKnopfZeigen();
+		function ducken(ms) {
+			show.geduckt = true; pulsSetzen();
+			clearTimeout(show.duckTimer);
+			show.duckTimer = setTimeout(function () { show.geduckt = false; pulsSetzen(); }, ms);
+		}
 
 		var lage = null, phaseVorher = null, kachelCache = [], version = 0;
 		var gezeigt = {}, laeuftShow = false;
@@ -744,7 +813,7 @@
 			uhr.className = "uhr" + (sek <= 0 ? " um" : sek <= 10 ? " knapp" : "");
 			if (sek !== cdLetzte) {
 				if (sek > 0 && sek <= 10 && cdLetzte !== null) klang("tick");
-				if (sek === 0 && cdLetzte !== null && cdGong !== lage.countdown_ende) { cdGong = lage.countdown_ende; klang("gong"); pulsSetzen(false); }
+				if (sek === 0 && cdLetzte !== null && cdGong !== lage.countdown_ende) { cdGong = lage.countdown_ende; klang("gong"); }
 				cdLetzte = sek;
 			}
 			if (sek === 0) { $("b-status").textContent = "Zeit ist um!"; $("b-status").className = "phase-schild"; }
@@ -774,6 +843,8 @@
 				if (show.gestartet && window.Klang) { try { window.Klang.lautstaerke(show.laut / 100); } catch (e) { /* egal */ } }
 			}
 			tonKnopfZeigen();
+			show.atmoFern = d.atmo_an !== false;
+			atmoKnopfZeigen(); pulsSetzen();
 			if (d.kacheln) { kachelCache = d.kacheln; version = d.kachel_version; }
 			geraeteZeigen(d.geraete_gesamt != null ? d.geraete_gesamt : d.geraete);
 			tickerZeigen();
@@ -783,11 +854,10 @@
 			$("b-runde").textContent = d.runde ? "Runde " + d.runde.nr : "Begriffe-Raster";
 			var lobby = d.phase === "bereit";
 			if (phaseVorher && phaseVorher !== d.phase) {
-				if (d.phase === "abstimmung") { klang("auftakt"); setTimeout(function () { pulsSetzen(lage && lage.phase === "abstimmung"); }, 1500); }
-				if (d.phase === "gestoppt") { pulsSetzen(false); klang("gong"); }
-				if (d.phase === "bereit") { pulsSetzen(false); klang("wusch"); }
-			} else if (!phaseVorher && d.phase === "abstimmung") pulsSetzen(true);
-			if (d.phase !== "abstimmung") pulsSetzen(false);
+				if (d.phase === "gestoppt") klang("gong");
+				if (d.phase === "bereit") klang("wusch");
+			}
+			pulsSetzen();
 			if (d.phase !== phaseVorher && $("start-schicht").hidden === false && phaseVorher && !lobby) $("start-schicht").hidden = true;
 			phaseVorher = d.phase;
 
@@ -866,6 +936,7 @@
 			setTimeout(function () {
 				reihen[0].classList.add("da", "ratet");
 				sp.innerHTML = 'Und auf Platz 1<span class="punkt">.</span><span class="punkt" style="animation-delay:.2s">.</span><span class="punkt" style="animation-delay:.4s">.</span>';
+				ducken(AUF.trommel + 4500);
 				klang("trommel");
 				var f = reihen[0].querySelector(".fuell");
 				f.style.transition = "width " + (AUF.trommel / 1000) + "s cubic-bezier(.5,0,.5,1)";
@@ -942,8 +1013,8 @@
 				'<div class="mod-unten"><div class="panel"><h2>Kacheln</h2><div class="filter">' +
 				'<button type="button" class="btn klein primaer" id="m-neu" data-akt="neu">＋ Neue Kachel</button>' +
 				'<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="m-nur-gruppe"> nur Vorschläge der Gruppe</label>' +
-				'<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="m-ausgeblendete" checked> ausgeblendete zeigen</label>' +
-				'</div><div id="m-neu-form" hidden></div><div id="m-liste"></div></div>' +
+				'</div><div id="m-neu-form" hidden></div><div id="m-liste"></div>' +
+				'<details class="ausgeblendet" id="m-aus"><summary>Ausgeblendet (<span id="m-aus-n">0</span>)</summary><div id="m-liste-aus"></div></details></div>' +
 				'<aside class="vorschau-panel"><details id="m-vorschau-auf" open><summary>So sehen es die Teilnehmenden</summary>' +
 				'<div class="gruppe-knoepfe"><button type="button" class="btn klein an" data-vorschau="ruhe">Vorschau: Ruhe</button>' +
 				'<button type="button" class="btn klein" data-vorschau="abstimmung">Vorschau: Abstimmung</button></div>' +
@@ -967,7 +1038,6 @@
 				if (z) { dirty[z.getAttribute("data-id")] = true; z.querySelector(".dirty").hidden = false; }
 			});
 			$("m-nur-gruppe").addEventListener("change", function () { version = -1; renderListe(); });
-			$("m-ausgeblendete").addEventListener("change", function () { version = -1; renderListe(); });
 			$("m-kopieren").addEventListener("click", function () {
 				var t = $("m-export"); t.select();
 				if (navigator.clipboard) navigator.clipboard.writeText(t.value); else document.execCommand("copy");
@@ -1027,6 +1097,7 @@
 			h += '<div class="gruppe-knoepfe"><span>Beamer</span>' +
 				knopf("balken", d.balken_sichtbar ? "Balken: sichtbar" : "Balken: verdeckt", "klein", d.balken_sichtbar) +
 				knopf("ton", d.ton_an ? "Ton: an" : "Ton: aus", "klein", d.ton_an) +
+				knopf("atmo", d.atmo_an ? "Atmo: an" : "Atmo: aus", "klein", d.atmo_an) +
 				'<input type="range" id="m-laut" min="0" max="100" step="5" value="' + d.lautstaerke + '" aria-label="Lautstärke Beamer"><span class="leise">' + d.lautstaerke + " %</span></div>";
 			h += '<div class="gruppe-knoepfe"><span>Vor dem Seminar</span>' + knopf("reset", "Gerätezähler zurücksetzen", "klein") +
 				'<span class="leise">leert nur die Geräteliste, Vorschläge bleiben</span></div>';
@@ -1036,7 +1107,7 @@
 				var ids = Object.keys(z).sort(function (a, b) { return z[b] - z[a]; });
 				h += '<table class="zaehltab">' + (ids.length ? ids.map(function (id) { var k = kachel(id); return "<tr><td>" + esc(k ? k.titel : id) + "</td><td>" + z[id] + "</td></tr>"; }).join("") : '<tr><td class="leer">noch keine Stimmen</td><td></td></tr>') + "</table>";
 			}
-			var sig = JSON.stringify([d.phase, d.runde_id, d.stimmen_pro_person, d.geraete, d.geraete_gesamt, d.stimmen_gesamt, d.zaehlung, d.balken_sichtbar, d.ton_an, d.lautstaerke, d.buehne_frei, vorwahl]);
+			var sig = JSON.stringify([d.phase, d.runde_id, d.stimmen_pro_person, d.geraete, d.geraete_gesamt, d.stimmen_gesamt, d.zaehlung, d.balken_sichtbar, d.ton_an, d.atmo_an, d.lautstaerke, d.buehne_frei, vorwahl]);
 			if (el.getAttribute("data-sig") !== sig) {
 				var meldung = $("m-meldung"), alt = meldung ? [meldung.className, meldung.textContent] : null;
 				el.innerHTML = h; el.setAttribute("data-sig", sig);
@@ -1075,7 +1146,7 @@
 				(k.status === "ausgeblendet" ? '<span class="etikett">ausgeblendet</span>' : "") +
 				'<span class="etikett dirty" hidden>ungespeichert</span>' +
 				'<button type="button" class="btn klein primaer" data-akt="speichern">Speichern</button>' +
-				'<button type="button" class="btn klein" data-akt="' + (k.status === "ausgeblendet" ? "einblenden" : "ausblenden") + '">' + (k.status === "ausgeblendet" ? "Einblenden" : "Ausblenden") + "</button>" +
+				'<button type="button" class="btn klein" data-akt="' + (k.status === "ausgeblendet" ? "einblenden" : "ausblenden") + '">' + (k.status === "ausgeblendet" ? "wieder einblenden" : "Ausblenden") + "</button>" +
 				'<button type="button" class="btn klein" data-akt="' + (k.besprochen ? "offen" : "besprochen") + '">' + (k.besprochen ? "wieder zur Wahl stellen" : "besprochen") + "</button>" +
 				'<a class="btn klein" href="javascript:;" data-akt="fundus">Fundus (' + (((daten.fundus || {})[k.id] || []).length) + ")</a>" +
 				'</div><div class="fundus-ziel"></div></div>';
@@ -1084,20 +1155,25 @@
 		function renderListe() {
 			if (!daten || daten.kachel_version === version) return;
 			version = daten.kachel_version;
-			var nurG = $("m-nur-gruppe").checked, ausg = $("m-ausgeblendete").checked;
-			var liste = $("m-liste");
-			var neu = (daten.kacheln || []).filter(function (k) { return (!nurG || k.herkunft === "gruppe") && (ausg || k.status !== "ausgeblendet"); });
+			var nurG = $("m-nur-gruppe").checked;
 			var bestand = {};
-			Array.prototype.forEach.call(liste.querySelectorAll(".zeile[data-id]"), function (z) { bestand[z.getAttribute("data-id")] = z; });
-			var frag = document.createDocumentFragment();
-			neu.forEach(function (k) {
-				var z = bestand[k.id];
-				if (z && dirty[k.id]) { frag.appendChild(z); return; }
-				var tmp = document.createElement("div"); tmp.innerHTML = zeileHtml(k);
-				frag.appendChild(tmp.firstChild);
+			Array.prototype.forEach.call(wurzel.querySelectorAll("#m-liste .zeile[data-id], #m-liste-aus .zeile[data-id]"), function (z) { bestand[z.getAttribute("data-id")] = z; });
+			var alle = (daten.kacheln || []).filter(function (k) { return !nurG || k.herkunft === "gruppe"; });
+			// Aktive oben, ausgeblendete in einem eigenen, einklappbaren Abschnitt darunter.
+			[["m-liste", function (k) { return k.status !== "ausgeblendet"; }], ["m-liste-aus", function (k) { return k.status === "ausgeblendet"; }]].forEach(function (teil) {
+				var frag = document.createDocumentFragment();
+				alle.filter(teil[1]).forEach(function (k) {
+					var z = bestand[k.id];
+					if (z && dirty[k.id]) { frag.appendChild(z); return; }
+					var tmp = document.createElement("div"); tmp.innerHTML = zeileHtml(k);
+					frag.appendChild(tmp.firstChild);
+				});
+				var ziel = $(teil[0]);
+				ziel.innerHTML = "";
+				ziel.appendChild(frag);
 			});
-			liste.innerHTML = "";
-			liste.appendChild(frag);
+			$("m-aus-n").textContent = $("m-liste-aus").children.length;
+			if (!$("m-liste-aus").children.length) $("m-liste-aus").innerHTML = '<p class="leer">Keine ausgeblendeten Kacheln.</p>';
 		}
 
 		function renderExport() {
@@ -1137,6 +1213,7 @@
 			else if (akt === "endspurt") p = modRpc("jona_mod_show", { p_aktion: "endspurt" });
 			else if (akt === "balken") p = modRpc("jona_mod_show", { p_aktion: "balken", p_zahl: daten.balken_sichtbar ? 0 : 1 });
 			else if (akt === "ton") p = modRpc("jona_mod_show", { p_aktion: "ton", p_zahl: daten.ton_an ? 0 : 1 });
+			else if (akt === "atmo") p = modRpc("jona_mod_show", { p_aktion: "atmo", p_zahl: daten.atmo_an ? 0 : 1 });
 			else if (akt === "buehnefrei") p = modRpc("jona_mod_show", { p_aktion: "buehne_frei", p_zahl: daten.buehne_frei ? 0 : 1 });
 			else if (akt === "reset") {
 				if (!window.confirm("Gerätezähler leeren? Vorschläge und Stimmen bleiben. Offene Handys zählen sich in wenigen Sekunden neu.")) return;

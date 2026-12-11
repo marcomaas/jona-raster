@@ -358,3 +358,31 @@ dialog.vorschlag .spielzug h2 { color: #fff; font-size: 26px; margin: 8px 0 0; }
 #abst-titel small { display: block; font-size: .5em; color: var(--gold-hell); margin-top: .3em; }
 /* Sticky-Banner: hidden macht body zum Scrollcontainer, clip nicht */
 html, body { overflow-x: clip; }
+
+/* Abstimmen in zwei Schritten: Auswahl auf den Kacheln, Senden in der Leiste */
+.kachel-info { width: 44px; height: 44px; right: 2px; bottom: 2px; background: none; z-index: 4; }
+.kachel-info span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #F0EAD8; color: #2B2B2B; font-weight: 900; font-family: Georgia, serif; font-size: 15px; }
+.kachel .titel { padding-right: 40px; }
+.kachel .pille { position: absolute; z-index: 3; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.95); color: #2B2B2B; font-family: var(--font-display); font-weight: 800; font-size: 13px; padding: 3px 12px; border-radius: 99px; box-shadow: 0 2px 6px rgba(0,0,0,.2); white-space: nowrap; pointer-events: none; }
+.kachel.gewaehlt .pille { background: #2B2B2B; color: var(--gold); }
+.kachel.waehlbar .haken { left: 8px; top: 8px; }
+body.mit-leiste #main { padding-bottom: 190px; }
+.auswahl-leiste { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 600; max-width: 640px; margin: 0 auto; background: #fff; border-radius: 18px; border: 3px solid var(--gold); box-shadow: 0 -4px 30px rgba(0,0,0,.22); padding: 10px 12px 8px; }
+.auswahl-leiste[hidden] { display: none; }
+.leiste-kopf { display: flex; justify-content: space-between; align-items: baseline; }
+.leiste-kopf b { font-family: var(--font-display); font-size: 18px; }
+.leiste-kopf .zaehler { font-weight: 800; font-size: 15px; background: #2B2B2B; color: var(--gold); border-radius: 99px; padding: 1px 10px; }
+.leiste-chips { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0; min-height: 30px; scrollbar-width: none; }
+.leiste-chips span { flex: 0 0 auto; background: var(--gold); color: #2B2B2B; font-weight: 700; font-size: 14px; border-radius: 99px; padding: 4px 10px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leiste-chips em { color: #6B6B6B; font-size: 14px; align-self: center; }
+.leiste-fuss { display: flex; align-items: center; gap: 10px; }
+.leiste-fuss .status { flex: 1; font-size: 14px; font-weight: 700; color: #6B6B6B; line-height: 1.25; }
+.leiste-fuss .status.gut { color: #1A5C38; }
+.leiste-fuss .status.offen { color: #8B1A1A; }
+.btn.senden { min-height: 52px; min-width: 120px; font-family: var(--font-display); font-weight: 800; font-size: 20px; border-radius: 14px; box-shadow: 0 5px 0 var(--gold-tief); }
+.btn.senden:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--gold-tief); }
+.btn.senden[disabled] { box-shadow: none; }
+.auswahl-leiste .meldung { min-height: 0; margin-top: 4px; }
+.auswahl-leiste .meldung:empty { display: none; }
+.ausgeblendet { margin-top: 14px; border-top: 2px solid var(--color-border); padding-top: 10px; }
+.ausgeblendet summary { cursor: pointer; font-weight: 800; font-size: 16px; color: #6B6B6B; }

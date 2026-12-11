@@ -47,6 +47,7 @@ alter table public.jona_status add column if not exists buehne_frei     boolean 
 alter table public.jona_status add column if not exists ergebnis_seit   timestamptz;
 alter table public.jona_status add column if not exists ton_an          boolean not null default true;
 alter table public.jona_status add column if not exists lautstaerke     integer not null default 80;
+alter table public.jona_status add column if not exists atmo_an         boolean not null default true;  -- Spannungsteppich
 
 create table if not exists public.jona_runden (
   id                  bigserial primary key,
@@ -202,7 +203,8 @@ begin
     'buehne_frei', s.buehne_frei,
     'ergebnis_seit', case when s.phase = 'ergebnis' then s.ergebnis_seit end,
     'ton_an', s.ton_an,
-    'lautstaerke', s.lautstaerke
+    'lautstaerke', s.lautstaerke,
+    'atmo_an', s.atmo_an
   );
   if coalesce(p_version, 0) <> s.kachel_version then
     res := res || jsonb_build_object('kacheln', jona__kacheln(false));
@@ -297,7 +299,7 @@ begin
     'jetzt', now(),
     'countdown_ende', s.countdown_ende, 'endspurt_seit', s.endspurt_seit,
     'balken_sichtbar', s.balken_sichtbar, 'buehne_frei', s.buehne_frei, 'ergebnis_seit', s.ergebnis_seit,
-    'ton_an', s.ton_an, 'lautstaerke', s.lautstaerke,
+    'ton_an', s.ton_an, 'lautstaerke', s.lautstaerke, 'atmo_an', s.atmo_an,
     'runden', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'nr', nr, 'stimmen_pro_person', stimmen_pro_person,
                  'gestartet', gestartet, 'gestoppt', gestoppt, 'ergebnis', ergebnis, 'gewinner_id', gewinner_id,
                  'gleichstand', gleichstand) order by id), '[]') from jona_runden),
@@ -474,6 +476,7 @@ grant execute on function
 --   countdown    p_zahl = Sekunden (0 = offen)    endspurt     Einblendung auf Beamer und Handys
 --   balken       p_zahl = 1 zeigen, 0 verdecken   buehne_frei  p_zahl = 1 oder 0
 --   ton          p_zahl = 1 an, 0 aus             lautstaerke  p_zahl = 0..100
+--   atmo         p_zahl = 1 an, 0 aus (Spannungsteppich auf dem Beamer, unabhängig von der Phase)
 -- ---------------------------------------------------------------------------
 create or replace function public.jona_mod_show(p_pin text, p_aktion text, p_zahl int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -495,6 +498,8 @@ begin
     update jona_status set buehne_frei = coalesce(p_zahl, 1) = 1, geaendert = now() where id = 1;
   elsif p_aktion = 'ton' then
     update jona_status set ton_an = coalesce(p_zahl, 1) = 1, geaendert = now() where id = 1;
+  elsif p_aktion = 'atmo' then
+    update jona_status set atmo_an = coalesce(p_zahl, 1) = 1, geaendert = now() where id = 1;
   elsif p_aktion = 'lautstaerke' then
     if coalesce(p_zahl, -1) not between 0 and 100 then return jsonb_build_object('ok', false, 'fehler', 'wert'); end if;
     update jona_status set lautstaerke = p_zahl, geaendert = now() where id = 1;

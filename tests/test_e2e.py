@@ -109,7 +109,7 @@ def test_ablauf():
     runden = []
     vorher = rpc("jona_mod_lage", {"p_pin": pin})
     assert vorher["ok"], "PIN wird nicht angenommen"
-    assert vorher["phase"] != "abstimmung", "Es läuft gerade eine echte Abstimmung, Test abgebrochen"
+    assert vorher["phase"] == "bereit", "Die App ist nicht in der Lobby (läuft eine echte Runde oder Auflösung?), Test abgebrochen"
     srv = server()
     ergebnis = {}
     try:
@@ -189,34 +189,73 @@ def test_ablauf():
             expect(buehne.locator("#endspurt")).to_be_visible(timeout=6000)
             expect(a.locator("#banner .flash")).to_be_visible(timeout=6000)
 
-            # A: drei Stimmen, die vierte wird abgelehnt.
+            def zaehlung():
+                return rpc("jona_mod_lage", {"p_pin": pin})["zaehlung"] or {}
+
+            gew = re.compile("gewaehlt")
+            # A: Antippen wählt aus, ohne Senden zählt nichts.
             expect(a.locator("#banner.laeuft")).to_be_visible(timeout=10000)
+            expect(a.locator("#auswahl-leiste")).to_be_visible()
             for t in ["Passwörter", "Backups", "GEO"]:
-                kachel(a, t).locator(".stimm-knopf").click()
-                expect(kachel(a, t)).to_have_class(re.compile("gewaehlt"), timeout=8000)
-            expect(a.locator("#banner")).to_contain_text("Alle 3 Stimmen vergeben")
-            kachel(a, "Updates").locator(".stimm-knopf").click()
-            expect(a.locator("#stimm-meldung")).to_contain_text("Alle Stimmen", timeout=8000)
+                kachel(a, t).locator(".kachel-kopf").click()
+                expect(kachel(a, t)).to_have_class(gew, timeout=4000)
+            expect(a.locator("#auswahl-leiste")).to_contain_text("3 von 3")
+            expect(a.locator("#leiste-status")).to_contain_text("Nicht gesendet")
+            a.wait_for_timeout(1500)
+            assert zaehlung() == {}, zaehlung()
+            ergebnis["auswahl_ohne_senden_zaehlt_nicht"] = True
+
+            # Die vierte Auswahl wird abgewiesen.
+            kachel(a, "Updates").locator(".kachel-kopf").click()
+            expect(a.locator("#stimm-meldung")).to_contain_text("schon 3 gewählt", timeout=4000)
+            expect(kachel(a, "Updates")).not_to_have_class(gew)
+            ergebnis["vierte_auswahl_abgewiesen"] = True
+
+            # (i) öffnet die Details, die Auswahl bleibt.
+            kachel(a, "Backups").locator(".kachel-info").click()
+            expect(a.locator("#detail")).to_be_visible()
+            expect(a.locator("#detail")).to_contain_text("3-2-1")
+            a.locator("#detail").click()
+            expect(a.locator("#detail")).to_be_hidden()
+            expect(kachel(a, "Backups")).to_have_class(gew)
+            expect(a.locator("#auswahl-leiste")).to_contain_text("3 von 3")
+            ergebnis["info_aendert_auswahl_nicht"] = True
+            foto(a, "handy-leiste-vor-senden")
+
+            # Senden zählt.
+            a.click("#senden")
+            expect(a.locator("#leiste-status")).to_contain_text("Gesendet", timeout=10000)
+            z = zaehlung()
+            assert z == {"passwoerter": 1, "backups": 1, "geo": 1}, z
             assert rpc("jona_abstimmen", {"p_geraet": ga, "p_kachel": "updates"})["fehler"] == "keine_stimmen_mehr"
-            ergebnis["vierte_stimme_abgelehnt"] = True
+            a.wait_for_timeout(600)
+            foto(a, "handy-leiste-gesendet")
+            ergebnis["senden_zaehlt"] = True
 
-            # Zurücknehmen und neu vergeben.
-            kachel(a, "GEO").locator(".stimm-knopf").click()
-            expect(kachel(a, "GEO")).not_to_have_class(re.compile("gewaehlt"), timeout=8000)
-            kachel(a, vorschlag).locator(".stimm-knopf").click()
-            expect(kachel(a, vorschlag)).to_have_class(re.compile("gewaehlt"), timeout=8000)
+            # Abwählen und erneut senden nimmt die Stimme zurück.
+            kachel(a, "GEO").locator(".kachel-kopf").click()
+            expect(kachel(a, "GEO")).not_to_have_class(gew, timeout=4000)
+            expect(a.locator("#leiste-status")).to_contain_text("Nicht gesendet")
+            kachel(a, vorschlag).locator(".kachel-kopf").click()
+            expect(kachel(a, vorschlag)).to_have_class(gew, timeout=4000)
+            a.click("#senden")
+            expect(a.locator("#leiste-status")).to_contain_text("Gesendet", timeout=10000)
+            z = zaehlung()
+            assert "geo" not in z and z.get("backups") == 1 and sum(z.values()) == 3, z
+            ergebnis["abwaehlen_nimmt_zurueck"] = True
 
-            # B: zwei Stimmen, Backups bekommt damit 2. Die Bühne zeigt die Stimme im Flug.
+            # B: zwei Auswahlen, Senden; die Bühne zeigt die Stimmen im Flug.
             expect(b.locator("#banner.laeuft")).to_be_visible(timeout=10000)
             expect(buehne.locator("#b-stimmen")).to_have_text("3", timeout=10000)
-            for i, t in enumerate(["Backups", "Phishing erkennen"]):
-                kachel(b, t).locator(".stimm-knopf").click()
-                if i == 0:
-                    expect(b.locator("#bestaetigung")).to_be_visible(timeout=4000)
-                    foto(b, "handy-stimme")
-                    buehne.wait_for_selector(".licht", timeout=6000)
-                    foto(buehne, "buehne-abstimmung-flug")
-                expect(kachel(b, t)).to_have_class(re.compile("gewaehlt"), timeout=8000)
+            for t in ["Backups", "Phishing erkennen"]:
+                kachel(b, t).locator(".kachel-kopf").click()
+                expect(kachel(b, t)).to_have_class(gew, timeout=4000)
+            b.click("#senden")
+            expect(b.locator("#bestaetigung")).to_be_visible(timeout=8000)
+            foto(b, "handy-stimme")
+            buehne.wait_for_selector(".licht", timeout=8000)
+            foto(buehne, "buehne-abstimmung-flug")
+            expect(b.locator("#leiste-status")).to_contain_text("Gesendet", timeout=10000)
             foto(b, "handy-abstimmung")
             expect(buehne.locator("#b-stimmen")).to_have_text("5", timeout=10000)
 
@@ -278,10 +317,24 @@ def test_ablauf():
             expect(vorschau.locator(".kachel-kopf", has_text=neu)).to_have_count(1, timeout=15000)
             ergebnis["vorschau_aktualisiert"] = True
             m.click("[data-vorschau=abstimmung]")
-            expect(vorschau.locator(".stimm-knopf").first).to_be_visible(timeout=10000)
+            expect(vorschau.locator(".kachel.waehlbar").first).to_be_visible(timeout=10000)
             m.locator(".vorschau-panel").scroll_into_view_if_needed()
             m.wait_for_timeout(1200)
             foto(m, "moderation-vorschau")
+
+            # Ausgeblendete Kacheln stehen in einem eigenen Abschnitt unter den aktiven.
+            zeile = m.locator("#m-liste .zeile", has=m.locator(f'input[value="{neu}"]'))
+            zeile.locator("[data-akt=ausblenden]").click()
+            aus = m.locator("#m-liste-aus .zeile", has=m.locator(f'input[value="{neu}"]'))
+            expect(aus).to_have_count(1, timeout=10000)
+            expect(m.locator("#m-liste .zeile", has=m.locator(f'input[value="{neu}"]'))).to_have_count(0)
+            expect(m.locator("#m-aus summary")).to_contain_text("Ausgeblendet (")
+            expect(vorschau.locator(".kachel-kopf", has_text=neu)).to_have_count(0, timeout=15000)
+            m.locator("#m-aus summary").click()
+            aus.scroll_into_view_if_needed()
+            m.wait_for_timeout(500)
+            foto(m, "moderation-ausgeblendet")
+            ergebnis["ausgeblendet_eigener_abschnitt"] = True
             browser.close()
     finally:
         aufr = rpc("jona_mod_test_aufraeumen", {"p_pin": pin, "p_runden": runden, "p_praefix": praefix})
