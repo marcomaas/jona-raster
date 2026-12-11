@@ -167,7 +167,7 @@ body.ist-buehne footer.df { padding: 8px 16px; }
 .mod .zeile .kopfzeile { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .mod .zeile .kopfzeile input { flex: 1 1 220px; }
 .mod .zeile .kopfzeile select { flex: 0 0 170px; width: 170px; }
-.mod .zeile textarea { min-height: 70px; }
+.mod .zeile textarea { min-height: 100px; }
 .mod .etikett { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--color-bg-tertiary); }
 .mod .etikett.gruppe { background: #F6E3EE; color: var(--b-gruppe); }
 .mod .etikett.dirty { background: var(--color-warning-bg); color: var(--color-warning); }
