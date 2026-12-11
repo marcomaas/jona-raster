@@ -512,7 +512,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   if not jona__pin_ok(p_pin) then return jsonb_build_object('ok', false, 'fehler', 'pin'); end if;
-  delete from jona_geraete;
+  delete from jona_geraete where true;  -- pg_safeupdate verlangt ein WHERE
   get diagnostics n = row_count;
   return jsonb_build_object('ok', true, 'entfernt', n);
 end $$;
