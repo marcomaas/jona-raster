@@ -39,6 +39,15 @@ create table if not exists public.jona_status (
 );
 insert into public.jona_status(id) values (1) on conflict do nothing;
 
+-- Show-Steuerung (Fernsehquiz-Ablauf, 11.12.2026). Nur ergänzt, nie entfernt.
+alter table public.jona_status add column if not exists countdown_ende  timestamptz;          -- null = offen
+alter table public.jona_status add column if not exists endspurt_seit   timestamptz;
+alter table public.jona_status add column if not exists balken_sichtbar boolean not null default false;
+alter table public.jona_status add column if not exists buehne_frei     boolean not null default false;
+alter table public.jona_status add column if not exists ergebnis_seit   timestamptz;
+alter table public.jona_status add column if not exists ton_an          boolean not null default true;
+alter table public.jona_status add column if not exists lautstaerke     integer not null default 80;
+
 create table if not exists public.jona_runden (
   id                  bigserial primary key,
   nr                  integer not null,
@@ -183,7 +192,17 @@ begin
     'ergebnis', erg,
     'letzte_runde', case when letzte.id is null then null else jsonb_build_object('nr', letzte.nr, 'ergebnis', letzte.ergebnis, 'gewinner_id', letzte.gewinner_id) end,
     'meine_stimmen', meine,
-    'meine_vorschlaege', vorgeschlagen
+    'meine_vorschlaege', vorgeschlagen,
+    'jetzt', now(),
+    'geraete_gesamt', (select count(*) from jona_geraete),
+    'countdown_ende', case when s.phase = 'abstimmung' then s.countdown_ende end,
+    'endspurt_seit', case when s.phase = 'abstimmung' then s.endspurt_seit end,
+    'balken_sichtbar', s.balken_sichtbar,
+    'zaehlung', case when s.phase = 'abstimmung' and s.balken_sichtbar then jona__zaehlung(s.runde_id) end,
+    'buehne_frei', s.buehne_frei,
+    'ergebnis_seit', case when s.phase = 'ergebnis' then s.ergebnis_seit end,
+    'ton_an', s.ton_an,
+    'lautstaerke', s.lautstaerke
   );
   if coalesce(p_version, 0) <> s.kachel_version then
     res := res || jsonb_build_object('kacheln', jona__kacheln(false));
@@ -200,6 +219,9 @@ begin
   select * into s from jona_status where id = 1;
   if s.phase <> 'abstimmung' or s.runde_id is null then
     return jsonb_build_object('ok', false, 'fehler', 'keine_abstimmung');
+  end if;
+  if s.countdown_ende is not null and now() > s.countdown_ende + interval '1 second' then
+    return jsonb_build_object('ok', false, 'fehler', 'zeit_um');
   end if;
   select * into k from jona_kacheln where id = p_kachel;
   if k.id is null or k.status <> 'aktiv' or k.besprochen then
@@ -223,6 +245,9 @@ begin
   if not jona__geraet_ok(p_geraet) then return jsonb_build_object('ok', false, 'fehler', 'geraet'); end if;
   select * into s from jona_status where id = 1;
   if s.phase <> 'abstimmung' then return jsonb_build_object('ok', false, 'fehler', 'keine_abstimmung'); end if;
+  if s.countdown_ende is not null and now() > s.countdown_ende + interval '1 second' then
+    return jsonb_build_object('ok', false, 'fehler', 'zeit_um');
+  end if;
   delete from jona_stimmen where runde_id = s.runde_id and geraet = p_geraet and kachel_id = p_kachel;
   get diagnostics d = row_count;
   return jsonb_build_object('ok', d > 0);
@@ -269,6 +294,10 @@ begin
     'stimmende', (select count(distinct geraet) from jona_stimmen where runde_id = s.runde_id),
     'geraete', (select count(*) from jona_geraete where zuletzt > now() - interval '90 seconds'),
     'geraete_gesamt', (select count(*) from jona_geraete),
+    'jetzt', now(),
+    'countdown_ende', s.countdown_ende, 'endspurt_seit', s.endspurt_seit,
+    'balken_sichtbar', s.balken_sichtbar, 'buehne_frei', s.buehne_frei, 'ergebnis_seit', s.ergebnis_seit,
+    'ton_an', s.ton_an, 'lautstaerke', s.lautstaerke,
     'runden', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'nr', nr, 'stimmen_pro_person', stimmen_pro_person,
                  'gestartet', gestartet, 'gestoppt', gestoppt, 'ergebnis', ergebnis, 'gewinner_id', gewinner_id,
                  'gleichstand', gleichstand) order by id), '[]') from jona_runden),
@@ -340,7 +369,8 @@ begin
   if s.phase = 'abstimmung' then return jsonb_build_object('ok', false, 'fehler', 'abstimmung_laeuft'); end if;
   insert into jona_runden(nr, stimmen_pro_person)
     values ((select coalesce(max(nr), 0) + 1 from jona_runden), s.stimmen_pro_person) returning id into neu;
-  update jona_status set phase = 'abstimmung', runde_id = neu, geaendert = now() where id = 1;
+  update jona_status set phase = 'abstimmung', runde_id = neu, countdown_ende = null, endspurt_seit = null,
+    buehne_frei = false, ergebnis_seit = null, geaendert = now() where id = 1;
   return jsonb_build_object('ok', true, 'runde_id', neu);
 end $$;
 
@@ -362,7 +392,7 @@ begin
   gew := erg -> 0 ->> 'id';
   update jona_runden set gestoppt = now(), ergebnis = erg, gewinner_id = gew, gleichstand = coalesce(anzahl_spitze, 0) > 1
     where id = s.runde_id;
-  update jona_status set phase = 'gestoppt', geaendert = now() where id = 1;
+  update jona_status set phase = 'gestoppt', countdown_ende = null, endspurt_seit = null, geaendert = now() where id = 1;
   return jsonb_build_object('ok', true, 'ergebnis', erg, 'gewinner_id', gew, 'gleichstand', coalesce(anzahl_spitze, 0) > 1);
 end $$;
 
@@ -370,7 +400,9 @@ create or replace function public.jona_mod_ergebnis_zeigen(p_pin text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   if not jona__pin_ok(p_pin) then return jsonb_build_object('ok', false, 'fehler', 'pin'); end if;
-  update jona_status set phase = 'ergebnis', geaendert = now() where id = 1 and phase in ('gestoppt','ergebnis');
+  update jona_status set phase = 'ergebnis', buehne_frei = false,
+    ergebnis_seit = case when phase = 'ergebnis' then ergebnis_seit else now() end, geaendert = now()
+    where id = 1 and phase in ('gestoppt','ergebnis');
   return jsonb_build_object('ok', found);
 end $$;
 
@@ -387,7 +419,8 @@ begin
     update jona_kacheln set besprochen = true, geaendert = now() where id = gew;
     perform jona__bump();
   end if;
-  update jona_status set phase = 'bereit', runde_id = null, geaendert = now() where id = 1;
+  update jona_status set phase = 'bereit', runde_id = null, countdown_ende = null, endspurt_seit = null,
+    buehne_frei = false, ergebnis_seit = null, geaendert = now() where id = 1;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -400,7 +433,8 @@ declare nk int; nr int;
 begin
   if not jona__pin_ok(p_pin) then return jsonb_build_object('ok', false, 'fehler', 'pin'); end if;
   if p_praefix is null or char_length(p_praefix) < 5 then return jsonb_build_object('ok', false, 'fehler', 'praefix'); end if;
-  update jona_status set phase = 'bereit', runde_id = null, geaendert = now() where id = 1;
+  update jona_status set phase = 'bereit', runde_id = null, countdown_ende = null, endspurt_seit = null,
+    buehne_frei = false, ergebnis_seit = null, balken_sichtbar = false, geaendert = now() where id = 1;
   delete from jona_runden where id = any(coalesce(p_runden, '{}'));
   get diagnostics nr = row_count;
   delete from jona_kacheln where id in (select kachel_id from jona_vorschlaege where geraet like p_praefix || '%');
@@ -434,3 +468,54 @@ grant execute on function
   public.jona_mod_runde_starten(text), public.jona_mod_runde_stoppen(text), public.jona_mod_ergebnis_zeigen(text),
   public.jona_mod_naechste_runde(text, boolean), public.jona_mod_test_aufraeumen(text, bigint[], text)
   to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Show-Steuerung aus der Moderation (Fernsehquiz-Ablauf, 11.12.2026)
+--   countdown    p_zahl = Sekunden (0 = offen)    endspurt     Einblendung auf Beamer und Handys
+--   balken       p_zahl = 1 zeigen, 0 verdecken   buehne_frei  p_zahl = 1 oder 0
+--   ton          p_zahl = 1 an, 0 aus             lautstaerke  p_zahl = 0..100
+-- ---------------------------------------------------------------------------
+create or replace function public.jona_mod_show(p_pin text, p_aktion text, p_zahl int default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s jona_status;
+begin
+  if not jona__pin_ok(p_pin) then return jsonb_build_object('ok', false, 'fehler', 'pin'); end if;
+  select * into s from jona_status where id = 1 for update;
+  if p_aktion = 'countdown' then
+    if s.phase <> 'abstimmung' then return jsonb_build_object('ok', false, 'fehler', 'keine_abstimmung'); end if;
+    if coalesce(p_zahl, 0) not between 0 and 600 then return jsonb_build_object('ok', false, 'fehler', 'wert'); end if;
+    update jona_status set countdown_ende = case when coalesce(p_zahl, 0) = 0 then null
+      else now() + make_interval(secs => p_zahl) end, geaendert = now() where id = 1;
+  elsif p_aktion = 'endspurt' then
+    if s.phase <> 'abstimmung' then return jsonb_build_object('ok', false, 'fehler', 'keine_abstimmung'); end if;
+    update jona_status set endspurt_seit = now(), geaendert = now() where id = 1;
+  elsif p_aktion = 'balken' then
+    update jona_status set balken_sichtbar = coalesce(p_zahl, 0) = 1, geaendert = now() where id = 1;
+  elsif p_aktion = 'buehne_frei' then
+    update jona_status set buehne_frei = coalesce(p_zahl, 1) = 1, geaendert = now() where id = 1;
+  elsif p_aktion = 'ton' then
+    update jona_status set ton_an = coalesce(p_zahl, 1) = 1, geaendert = now() where id = 1;
+  elsif p_aktion = 'lautstaerke' then
+    if coalesce(p_zahl, -1) not between 0 and 100 then return jsonb_build_object('ok', false, 'fehler', 'wert'); end if;
+    update jona_status set lautstaerke = p_zahl, geaendert = now() where id = 1;
+  else
+    return jsonb_build_object('ok', false, 'fehler', 'aktion');
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Gerätezähler leeren (vor dem Seminar, weil Testaufrufe sonst mitzählen).
+-- Löscht nur die Geräteliste. Vorschläge, Stimmen und die Obergrenze von drei
+-- Vorschlägen je Gerät (jona_vorschlaege) bleiben unberührt.
+create or replace function public.jona_mod_geraete_zuruecksetzen(p_pin text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not jona__pin_ok(p_pin) then return jsonb_build_object('ok', false, 'fehler', 'pin'); end if;
+  delete from jona_geraete;
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'entfernt', n);
+end $$;
+
+revoke all on function public.jona_mod_show(text, text, int), public.jona_mod_geraete_zuruecksetzen(text) from public;
+grant execute on function public.jona_mod_show(text, text, int), public.jona_mod_geraete_zuruecksetzen(text) to anon, authenticated;

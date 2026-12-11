@@ -8,6 +8,9 @@ tragen das Präfix `pwtest-`; Runden, Stimmen und Vorschläge des Tests werden a
 Ende über jona_mod_test_aufraeumen entfernt, Seed-Kacheln bleiben stehen.
 
 Nicht während des Seminars laufen lassen: der Test startet und stoppt echte Runden.
+
+Mit SCHNAPPSCHUSS=<verzeichnis> legt der Lauf Bildschirmfotos von Lobby, Abstimmung mit
+fliegender Stimme, Auflösung, Gewinnertafel, Handy und Moderation dort ab.
 """
 
 import functools
@@ -25,6 +28,13 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 8794
+SCHNAPP = os.environ.get("SCHNAPPSCHUSS")
+
+
+def foto(seite, name):
+    if SCHNAPP:
+        Path(SCHNAPP).mkdir(parents=True, exist_ok=True)
+        seite.screenshot(path=str(Path(SCHNAPP) / (name + ".png")))
 MODDATEI = (
     Path.home()
     / "Datenfreunde Dropbox"
@@ -76,7 +86,7 @@ def server():
 
 
 def teilnehmer(browser, geraet, dialog_gesehen):
-    ctx = browser.new_context(viewport={"width": 360, "height": 720})
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
     skript = "localStorage.setItem('jona_geraet', %s);" % json.dumps(geraet)
     if dialog_gesehen:
         skript += "localStorage.setItem('jona_dialog_gesehen', '1');"
@@ -105,11 +115,26 @@ def test_ablauf():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
+            # Vorschau der Moderation: keine Geräte-ID, kein Dialog, kein Gerät im Zähler.
+            vctx = browser.new_context(viewport={"width": 390, "height": 844})
+            v = vctx.new_page()
+            g0 = rpc("jona_mod_lage", {"p_pin": pin})["geraete_gesamt"]
+            v.goto(f"http://127.0.0.1:{PORT}/index.html?vorschau=ruhe", wait_until="domcontentloaded")
+            expect(v.locator(".kachel").first).to_be_visible(timeout=15000)
+            v.wait_for_timeout(2500)
+            assert v.evaluate("localStorage.getItem('jona_geraet')") is None
+            expect(v.locator("#dialog-vorschlag")).to_be_hidden()
+            assert rpc("jona_mod_lage", {"p_pin": pin})["geraete_gesamt"] == g0, "Vorschau zählt als Gerät"
+            vctx.close()
+            ergebnis["vorschau_kein_geraet"] = True
+
             a = teilnehmer(browser, ga, dialog_gesehen=False)
             b = teilnehmer(browser, gb, dialog_gesehen=False)
 
             # Erstaufruf: Dialog bei beiden; A schlägt vor, B überspringt.
             expect(a.locator("#dialog-vorschlag")).to_be_visible(timeout=15000)
+            a.wait_for_timeout(600)
+            foto(a, "handy-dialog")
             a.fill("#vf0", vorschlag)
             a.click("#vorschlag-senden")
             expect(a.locator("#vorschlag-meldung")).to_contain_text("Danke", timeout=10000)
@@ -121,22 +146,48 @@ def test_ablauf():
             expect(kachel(b, vorschlag)).to_be_visible(timeout=10000)
             ergebnis["vorschlag_beim_anderen"] = True
 
-            # Aufklappen der Erläuterung.
+            # Antippen zoomt in die Detailkarte, Tippen schließt sie.
             k = kachel(b, "Passkeys")
-            k.locator(".kachel-kopf").click()
             expect(k.locator(".kachel-text")).to_contain_text("Fingerabdruck")
+            k.locator(".kachel-kopf").click()
+            expect(b.locator("#detail")).to_be_visible()
+            expect(b.locator("#detail")).to_contain_text("Fingerabdruck")
+            b.wait_for_timeout(600)
+            foto(b, "handy-detail")
+            b.locator("#detail").click()
+            expect(b.locator("#detail")).to_be_hidden()
+            foto(b, "handy-ruhe")
 
             # Moderation: anmelden, 3 Stimmen, Runde starten.
-            m = browser.new_context(viewport={"width": 1100, "height": 900}).new_page()
+            m = browser.new_context(viewport={"width": 1280, "height": 800}).new_page()
             m.goto(f"http://127.0.0.1:{PORT}/index.html#moderation", wait_until="domcontentloaded")
             m.fill("#pin-eingabe", pin)
             m.click("#pin-form button[type=submit]")
             expect(m.locator("#m-steuer")).to_contain_text("bereit", timeout=15000)
+
+            # Bühne vor der Runde öffnen (PIN in der Sitzung), Show starten: Lobby.
+            bctx = browser.new_context(viewport={"width": 1280, "height": 720})
+            bctx.add_init_script("sessionStorage.setItem('jona_pin', %s);" % json.dumps(pin))
+            buehne = bctx.new_page()
+            buehne.goto(f"http://127.0.0.1:{PORT}/index.html#buehne", wait_until="domcontentloaded")
+            buehne.click("#b-start")
+            expect(buehne.locator("#start-schicht")).to_be_hidden()
+            expect(buehne.locator("#b-ticker")).to_contain_text(vorschlag, timeout=10000)
+            buehne.wait_for_timeout(1500)
+            foto(buehne, "buehne-lobby")
             m.click("[data-akt=n3]")
             expect(m.locator("[data-akt=n3].primaer")).to_be_visible(timeout=10000)
             m.click("[data-akt=starten]")
             expect(m.locator("#m-steuer .phase.abstimmung")).to_be_visible(timeout=10000)
             runden.append(rpc("jona_mod_lage", {"p_pin": pin})["runde_id"])
+
+            # Countdown, Balken, Endspurt aus dem Show-Pult.
+            m.click("[data-akt=cd][data-n='90']")
+            expect(buehne.locator("#b-uhr")).to_be_visible(timeout=8000)
+            expect(a.locator("#tn-cd")).to_be_visible(timeout=8000)
+            m.click("[data-akt=endspurt]")
+            expect(buehne.locator("#endspurt")).to_be_visible(timeout=6000)
+            expect(a.locator("#banner .flash")).to_be_visible(timeout=6000)
 
             # A: drei Stimmen, die vierte wird abgelehnt.
             expect(a.locator("#banner.laeuft")).to_be_visible(timeout=10000)
@@ -155,18 +206,24 @@ def test_ablauf():
             kachel(a, vorschlag).locator(".stimm-knopf").click()
             expect(kachel(a, vorschlag)).to_have_class(re.compile("gewaehlt"), timeout=8000)
 
-            # B: zwei Stimmen, Backups bekommt damit 2.
+            # B: zwei Stimmen, Backups bekommt damit 2. Die Bühne zeigt die Stimme im Flug.
             expect(b.locator("#banner.laeuft")).to_be_visible(timeout=10000)
-            for t in ["Backups", "Phishing erkennen"]:
+            expect(buehne.locator("#b-stimmen")).to_have_text("3", timeout=10000)
+            for i, t in enumerate(["Backups", "Phishing erkennen"]):
                 kachel(b, t).locator(".stimm-knopf").click()
+                if i == 0:
+                    expect(b.locator("#bestaetigung")).to_be_visible(timeout=4000)
+                    foto(b, "handy-stimme")
+                    buehne.wait_for_selector(".licht", timeout=6000)
+                    foto(buehne, "buehne-abstimmung-flug")
                 expect(kachel(b, t)).to_have_class(re.compile("gewaehlt"), timeout=8000)
-
-            # Bühne öffnen (mit PIN in der Sitzung, damit der Knopf ohne Abfrage geht).
-            bctx = browser.new_context(viewport={"width": 1280, "height": 720})
-            bctx.add_init_script("sessionStorage.setItem('jona_pin', %s);" % json.dumps(pin))
-            buehne = bctx.new_page()
-            buehne.goto(f"http://127.0.0.1:{PORT}/index.html#buehne", wait_until="domcontentloaded")
+            foto(b, "handy-abstimmung")
             expect(buehne.locator("#b-stimmen")).to_have_text("5", timeout=10000)
+
+            # Balken live: die Bühne zeigt die Zwischenstände.
+            m.click("[data-akt=balken]")
+            expect(buehne.locator(".live-zeile").first).to_be_visible(timeout=8000)
+            foto(m, "moderation-abstimmung")
 
             # Stoppen und Ergebnis prüfen.
             m.click("[data-akt=stoppen]")
@@ -183,21 +240,48 @@ def test_ablauf():
 
             # Teilnehmende sehen bis zur Auflösung nur „beendet“.
             expect(a.locator("#banner")).to_contain_text("Abstimmung beendet", timeout=8000)
+            foto(a, "handy-gestoppt")
 
             # Ergebnis zeigen: Animation, dann Gewinnertafel.
             m.click("[data-akt=zeigen]")
             expect(buehne.locator("#show")).to_be_visible(timeout=10000)
+            buehne.wait_for_timeout(2600)
+            foto(buehne, "buehne-aufloesung")
             expect(buehne.locator("#tafel")).to_be_visible(timeout=25000)
+            buehne.wait_for_timeout(1200)
             expect(buehne.locator("#tafel-titel")).to_have_text("Backups")
             expect(buehne.locator("#tafel-stimmen")).to_have_text("2")
             expect(buehne.locator("#b-aktion")).to_have_text("Nächste Runde")
             buehne.screenshot(path=str(ROOT / "tests" / "letzter-lauf-gewinnertafel.png"))
             ergebnis["gewinnertafel"] = True
-            expect(a.locator("#banner")).to_contain_text("Ergebnis Runde", timeout=8000)
-            expect(a.locator("#banner")).to_contain_text("Backups")
+            expect(a.locator("#banner")).to_contain_text("Ergebnis Runde", timeout=20000)
+            expect(a.locator("#banner")).to_contain_text("Dein Thema hat gewonnen!")
+            expect(b.locator("#banner")).to_contain_text("Backups", timeout=20000)
+            a.wait_for_timeout(800)
+            foto(a, "handy-gewonnen")
+
+            # Bühne frei: Tafel bleibt stehen.
+            m.click("[data-akt=buehnefrei]")
+            expect(buehne.locator("#tafel-frei")).to_be_visible(timeout=8000)
+            expect(buehne.locator("#tafel")).to_be_visible()
+            ergebnis["buehne_frei"] = True
 
             # Export enthält den Vorschlag.
             expect(m.locator("#m-export")).to_have_value(re.compile(re.escape(vorschlag)), timeout=8000)
+
+            # Vorschau in der Moderation: eine geänderte Kachel erscheint dort.
+            neu = vorschlag + " geaendert"
+            zeile = m.locator(".zeile", has=m.locator(f'input[value="{vorschlag}"]'))
+            zeile.locator("input[type=text]").fill(neu)
+            zeile.locator("[data-akt=speichern]").click()
+            vorschau = m.frame_locator("#m-vorschau")
+            expect(vorschau.locator(".kachel-kopf", has_text=neu)).to_have_count(1, timeout=15000)
+            ergebnis["vorschau_aktualisiert"] = True
+            m.click("[data-vorschau=abstimmung]")
+            expect(vorschau.locator(".stimm-knopf").first).to_be_visible(timeout=10000)
+            m.locator(".vorschau-panel").scroll_into_view_if_needed()
+            m.wait_for_timeout(1200)
+            foto(m, "moderation-vorschau")
             browser.close()
     finally:
         aufr = rpc("jona_mod_test_aufraeumen", {"p_pin": pin, "p_runden": runden, "p_praefix": praefix})

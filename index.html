@@ -22,6 +22,7 @@
 	<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700&amp;display=swap" media="print" onload="this.media='all'">
 	<link rel="stylesheet" href="assets/css/base.css">
 	<link rel="stylesheet" href="assets/css/app.css">
+	<link rel="stylesheet" href="assets/css/show.css">
 </head>
 <body>
 
@@ -43,44 +44,62 @@
 			<div class="intro">
 				<div>
 					<h2>Begriffe-Raster</h2>
-					<p>Tippt einen Begriff an, um die Erläuterung zu sehen. Was fehlt euch? Schlagt eigene Themen oder Fragen vor.</p>
+					<p>Tippt auf eine Kachel für die Erklärung. Was fehlt euch? Bringt euer Thema ins Rennen.</p>
 				</div>
-				<button type="button" class="btn primaer" id="knopf-vorschlagen">＋ Thema vorschlagen</button>
+				<button type="button" class="btn primaer" id="knopf-vorschlagen">＋ Thema ins Rennen</button>
 			</div>
 			<div class="banner" id="banner" hidden aria-live="polite"></div>
 			<div id="raster-wurzel"><p class="leer">Lade Begriffe …</p></div>
 			<p class="netz" id="netz" aria-live="polite"></p>
 		</section>
 
-		<!-- 2. Bühne / Beamer -->
+		<!-- 2. Bühne / Beamer: Fernsehquiz-Studio -->
 		<section class="ansicht" id="ansicht-buehne" hidden aria-label="Bühne">
-			<div class="buehne">
-				<div class="qr"><div id="qr"></div></div>
-				<div>
-					<div class="kicker">Mitmachen · JONA-Starterwoche</div>
-					<h2>Was besprechen wir als Nächstes?</h2>
+			<div class="studio" id="studio" aria-hidden="true"></div>
+			<div class="anzeige">
+				<div class="kick"><span>JONA-Starterwoche</span><span id="b-runde">Begriffe-Raster</span></div>
+				<div class="phase-schild" id="b-status">Gleich geht es los</div>
+				<div class="uhr" id="b-uhr" hidden><b id="b-uhr-zahl">0</b><small id="b-uhr-wort">Sekunden</small></div>
+			</div>
+
+			<div class="szene lobby" id="szene-lobby">
+				<div class="podest-qr podest">
+					<div class="qr"><div id="qr"></div></div>
 					<div class="adresse" id="buehne-adresse"></div>
-					<div class="zaehler">
-						<div class="zahl"><span id="b-geraete">0</span><small>Geräte dabei</small></div>
-						<div class="zahl"><span id="b-stimmen">0</span><small>Stimmen</small></div>
-						<div class="zahl"><span id="b-themen">0</span><small>Themen aus der Gruppe</small></div>
-					</div>
-					<div class="status" id="b-status">Gleich geht es los</div>
+				</div>
+				<div class="lobby-rechts">
+					<h2>Was besprechen wir als Nächstes?</h2>
+					<div class="dabei"><b id="b-geraete">0</b><span id="b-geraete-wort">sind dabei</span></div>
+					<div class="ticker-kopf">Im Rennen aus der Gruppe · <span id="b-themen">0</span></div>
+					<div class="ticker" id="b-ticker"><span class="leer">Noch keine Vorschläge. Scannt den Code!</span></div>
 				</div>
 			</div>
-			<div class="buehne-steuer">
-				<button type="button" class="btn klein" id="b-ton" aria-pressed="false">Ton: aus</button>
-				<button type="button" class="btn klein" id="b-aktion" hidden></button>
+
+			<div class="szene abst" id="szene-abst" hidden>
+				<div class="abst-links">
+					<h2 id="abst-titel">Jetzt abstimmen!</h2>
+					<div class="stimmen-tafel podest" id="stimmen-tafel"><small>Stimmen bisher</small><b id="b-stimmen">0</b><span id="b-stimmende"></span></div>
+				</div>
+				<div class="abst-rechts">
+					<div class="live" id="b-live"></div>
+					<div class="mitmachen" style="margin-top:3vh"><div class="mini-qr" id="mini-qr"></div><div>Noch nicht dabei?<br><span id="mini-adresse"></span></div></div>
+				</div>
 			</div>
+
+			<div class="flug" id="flug" aria-hidden="true"></div>
+			<div class="endspurt" id="endspurt" hidden><b>ENDSPURT!</b></div>
+
 			<div class="show" id="show" hidden>
-				<div class="kopf"><h2 id="show-titel">Das Ergebnis</h2><span id="show-info"></span></div>
+				<div class="kopf"><h2 id="show-titel">Die Auflösung</h2><span id="show-info"></span></div>
 				<div class="balkenbahn" id="balkenbahn"></div>
 				<div class="spannung" id="spannung"></div>
 			</div>
 			<div class="tafel" id="tafel" hidden>
+				<div class="kegel k1"></div><div class="kegel k2"></div><div class="kegel k3"></div>
 				<canvas id="konfetti"></canvas>
+				<div class="frei" id="tafel-frei" hidden>Bühne frei</div>
 				<div class="karte">
-					<div class="band"><span><span class="stern">★</span> Gewählt <span class="stern">★</span></span><span id="tafel-runde"></span></div>
+					<div class="band"><span>★ Platz 1 ★</span><span id="tafel-runde"></span></div>
 					<div class="inhalt">
 						<div><span class="bereichsmarke" id="tafel-bereich"></span><div class="titel" id="tafel-titel"></div></div>
 						<div class="medaille"><div><b id="tafel-stimmen">0</b><span id="tafel-stimmen-wort">Stimmen</span></div></div>
@@ -88,6 +107,17 @@
 					<div class="gleich" id="tafel-gleich" hidden></div>
 					<div class="erl" id="tafel-erl"></div>
 				</div>
+			</div>
+
+			<div class="start-schicht" id="start-schicht">
+				<div class="karte">
+					<button type="button" class="btn primaer riesig" id="b-start">▶ Show starten</button>
+					<p>Schaltet den Ton der Bühne frei. Gesteuert wird aus der Moderation.</p>
+				</div>
+			</div>
+			<div class="buehne-steuer">
+				<button type="button" class="btn klein" id="b-ton" aria-pressed="false">Ton: aus</button>
+				<button type="button" class="btn klein" id="b-aktion" hidden></button>
 			</div>
 		</section>
 
@@ -107,16 +137,20 @@
 
 	<dialog class="vorschlag" id="dialog-vorschlag">
 		<form method="dialog" id="vorschlag-form">
-			<h2>Was fehlt euch?</h2>
-			<p>Bis zu drei Themen oder Fragen, die ihr heute klären wollt. Sie erscheinen sofort bei allen als Kachel „aus der Gruppe“, ohne Namen.</p>
+			<div class="spielzug"><small>Dein Spielzug</small><h2>Bring dein Thema ins Rennen</h2></div>
+			<p>Was wollt ihr heute klären? Bis zu drei Themen oder Fragen. Sie fliegen sofort auf die Leinwand und stehen bei allen zur Wahl, ohne Namen.</p>
 			<div id="vorschlag-felder"></div>
 			<p class="meldung" id="vorschlag-meldung"></p>
 			<div class="knopfzeile">
-				<button class="btn primaer" type="submit" value="senden" id="vorschlag-senden">Abschicken</button>
-				<button class="btn" type="button" id="vorschlag-spaeter">Jetzt nicht</button>
+				<button class="btn primaer" type="submit" value="senden" id="vorschlag-senden">Ins Rennen schicken</button>
+				<button class="btn" type="button" id="vorschlag-spaeter">Später</button>
 			</div>
 		</form>
 	</dialog>
+
+	<div class="detail" id="detail" hidden></div>
+
+	<div class="bestaetigung" id="bestaetigung" hidden aria-live="polite"><div class="karte"><div class="stern"></div><b>Deine Stimme ist auf der Leinwand!</b><small id="bestaetigung-text"></small></div></div>
 
 	<div id="info" class="overlay" hidden>
 		<h2>Was diese Seite macht</h2>
@@ -144,6 +178,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>
 <script src="assets/js/config.js"></script>
+<script src="klang.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

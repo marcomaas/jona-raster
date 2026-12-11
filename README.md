@@ -11,9 +11,9 @@ gestaltet in der Marke `marco`.
 
 | Adresse | Für wen | Was |
 |---|---|---|
-| `/` | Teilnehmende (Handy) | Raster der 24 Begriffe nach Bereich, aufklappbare Erläuterung, bis zu drei eigene Themen je Gerät, in einer Abstimmung Stimmen geben und zurücknehmen |
-| `/#buehne` | Beamer | QR-Code und Adresse, Zähler Geräte und Stimmen, nach dem Stopp animiertes Ergebnis mit Trommelwirbel (Ton abschaltbar) und Gewinnertafel |
-| `/#moderation` | Marco (PIN) | Kacheln anlegen, bearbeiten, ausblenden, Stimmen je Person 1 oder 3, Runde starten, stoppen, Ergebnis zeigen, besprochen markieren, Linkfundus zum Gewinner, Export für das Handout |
+| `/` | Teilnehmende (Handy) | Icon-Kacheln im Zweier- oder Dreierraster mit Bereichs-Chips, Detailkarte beim Antippen, „Bring dein Thema ins Rennen“ (bis zu drei je Gerät), in der Abstimmung Buzzer-Kacheln mit Vibration, Countdown oben, nach der Auflösung „Dein Thema hat gewonnen!“ bzw. Platz |
+| `/#buehne` | Beamer | Fernsehquiz-Studio: Lobby mit QR-Code, „X sind dabei“ und einfliegenden Gruppenvorschlägen; Abstimmung mit Countdown, Lichtpunkten je Stimme, verdeckten oder live gezeigten Balken, Endspurt; Auflösung Platz 5 bis 2, Trommelwirbel, Gewinnertafel mit Fanfare, Konfetti und Lichtkegeln; Ton aus `klang.js` nach „Show starten“ |
+| `/#moderation` | Marco und Anca (PIN) | Show-Pult (Live-Zahlen, Countdown 30/60/90/offen, Endspurt, Balken zeigen/verdecken, Stopp, Auflösung, Bühne frei, Nächste Runde, Ton und Lautstärke des Beamers, Gerätezähler zurücksetzen), Live-Vorschau der Handyansicht (`?vorschau=ruhe` bzw. `?vorschau=abstimmung`, zählt nicht als Gerät), Kachelpflege, Linkfundus, Export |
 
 ## Technik
 

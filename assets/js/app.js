@@ -15,6 +15,10 @@
 	BEREICHE.forEach(function (b) { BEREICH_NAME[b[0]] = b[1]; });
 
 	if (window.top !== window) document.documentElement.classList.add("in-frame");
+	/* Vorschau in der Moderation (?vorschau=ruhe|abstimmung): keine Geräte-ID, kein Dialog, keine Stimmen. */
+	var VORSCHAU_ECHT = /[?&]vorschau\b/.test(location.search);
+	var VORSCHAU_ABST = /[?&]vorschau=abstimmung\b/.test(location.search);
+	if (VORSCHAU_ECHT) document.documentElement.classList.add("ist-vorschau");
 
 	/* ---------------- Hilfen ---------------- */
 	function $(id) { return document.getElementById(id); }
@@ -72,7 +76,8 @@
 		voll: "Die Sammlung ist voll.",
 		pin: "PIN falsch.",
 		abstimmung_laeuft: "Geht nicht, solange die Abstimmung läuft.",
-		geraet: "Gerätekennung fehlt. Bitte Seite neu laden."
+		geraet: "Gerätekennung fehlt. Bitte Seite neu laden.",
+		zeit_um: "Die Zeit ist um, die Abstimmung ist geschlossen."
 	};
 	function fehlerText(r) { return (r && FEHLER[r.fehler]) || "Das hat nicht geklappt" + (r && r.fehler ? " (" + r.fehler + ")" : "") + "."; }
 
@@ -93,7 +98,7 @@
 	if (ansicht === "buehne") document.body.classList.add("ist-buehne");
 
 	/* ---------------- Polling ---------------- */
-	function poller(fn, onOk) {
+	function poller(fn, onOk, ms) {
 		var fehler = 0;
 		function schritt() {
 			fn().then(function (d) {
@@ -102,7 +107,7 @@
 				fehler++; if (fehler >= 2) setNetz(true);
 				if (window.console) console.warn(e);
 			}).then(function () {
-				setTimeout(schritt, fehler ? Math.min(8000, CFG.pollMs * (1 + fehler)) : CFG.pollMs);
+				setTimeout(schritt, fehler ? Math.min(8000, CFG.pollMs * (1 + fehler)) : (ms || CFG.pollMs));
 			});
 		}
 		var o = { jetzt: function () { fn().then(onOk).catch(function () {}); } };
@@ -116,12 +121,69 @@
 		el.textContent = wackelt ? "Verbindung wackelt, versuche es weiter …" : "";
 	}
 
+	/* ---------------- Icons je Begriff (Linien-SVG, 48er Raster) ---------------- */
+	var IKON = {
+		schloss: '<rect x="11" y="21" width="26" height="19" rx="4"/><path d="M16 21v-6a8 8 0 0 1 16 0v6"/><circle cx="24" cy="30" r="2.5"/><path d="M24 32.5v3"/>',
+		handy: '<rect x="14" y="6" width="20" height="36" rx="4"/><path d="M21 37h6"/><path d="M18.5 21l4 4 7-8"/>',
+		tresor: '<rect x="8" y="9" width="32" height="30" rx="4"/><circle cx="24" cy="24" r="7"/><path d="M24 17v3M24 28v3M17 24h3M28 24h3M12 39v3M36 39v3"/>',
+		finger: '<path d="M14 34c-2-4-3-8-3-11a13 13 0 0 1 26 0"/><path d="M19 38c-2-4-3-9-3-14a8 8 0 0 1 16 0c0 4 0 7-1 10"/><path d="M24 24c0 6 1 11 4 16"/><path d="M37 28c0 3-.5 6-1.5 9"/>',
+		angel: '<path d="M30 6v20a8 8 0 0 1-16 0v-3"/><path d="M14 23l-4 4M14 23l4 4"/><path d="M30 6h6"/><rect x="20" y="36" width="10" height="6" rx="1.5"/>',
+		updates: '<path d="M38 20a14 14 0 0 0-26-4"/><path d="M10 8v8h8"/><path d="M10 28a14 14 0 0 0 26 4"/><path d="M38 40v-8h-8"/>',
+		backup: '<ellipse cx="24" cy="12" rx="13" ry="5"/><path d="M11 12v12c0 3 6 5 13 5s13-2 13-5V12"/><path d="M11 24v12c0 3 6 5 13 5s13-2 13-5V24"/>',
+		chat: '<path d="M8 12a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H20l-8 7v-7a4 4 0 0 1-4-4z"/><rect x="19" y="19" width="10" height="7" rx="1.5"/><path d="M21 19v-2a3 3 0 0 1 6 0v2"/>',
+		schild: '<path d="M24 5l15 5v11c0 10-6 17-15 21C15 38 9 31 9 21V10z"/><circle cx="24" cy="20" r="4"/><path d="M17 31c1-4 4-6 7-6s6 2 7 6"/>',
+		bildlupe: '<rect x="6" y="8" width="28" height="22" rx="3"/><path d="M6 25l8-7 7 6 4-3 9 8"/><circle cx="33" cy="32" r="7"/><path d="M38 37l5 5"/>',
+		kamera: '<path d="M8 16a3 3 0 0 1 3-3h5l3-4h10l3 4h5a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z"/><circle cx="24" cy="25" r="7"/><path d="M36 19h.1"/>',
+		maske: '<path d="M8 14c5-3 11-4 16-4s11 1 16 4c0 12-6 22-16 24C14 36 8 26 8 14z"/><path d="M15 21c2-2 5-2 7 0M26 21c2-2 5-2 7 0"/><path d="M19 30c3 2 7 2 10 0"/>',
+		chip: '<rect x="13" y="13" width="22" height="22" rx="3"/><rect x="19" y="19" width="10" height="10" rx="1"/><path d="M19 6v7M29 6v7M19 35v7M29 35v7M6 19h7M6 29h7M35 19h7M35 29h7"/>',
+		laptop: '<rect x="10" y="9" width="28" height="20" rx="2"/><path d="M5 36h38l-3-7H8z"/><path d="M20 16l-3 3 3 3M28 16l3 3-3 3"/>',
+		mikro: '<rect x="18" y="5" width="12" height="22" rx="6"/><path d="M11 22a13 13 0 0 0 26 0"/><path d="M24 35v7M17 42h14"/>',
+		muenzen: '<ellipse cx="18" cy="14" rx="10" ry="4"/><path d="M8 14v6c0 2 4 4 10 4s10-2 10-4v-6"/><path d="M8 20v6c0 2 4 4 10 4"/><circle cx="31" cy="31" r="10"/><path d="M31 26v10M28 28h5a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h5"/>',
+		globus: '<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5 5 7 11 7 17s-2 12-7 17c-5-5-7-11-7-17s2-12 7-17z"/>',
+		buch: '<path d="M10 8h20a4 4 0 0 1 4 4v28H14a4 4 0 0 1-4-4z"/><path d="M10 36a4 4 0 0 1 4-4h20"/><path d="M17 15h10M17 21h7"/><path d="M38 12v26"/>',
+		ziel: '<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="3"/><path d="M36 12l-9 9M36 12V7M36 12h5"/>',
+		ordner: '<path d="M6 14a3 3 0 0 1 3-3h9l4 4h17a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"/><path d="M6 20h36"/>',
+		tabs: '<path d="M6 16h10l2-5h8l2 5h14v24H6z"/><path d="M6 16V11h8"/><path d="M15 26l6 6M21 26l-6 6M27 26l6 6M33 26l-6 6"/>',
+		kalender: '<rect x="7" y="10" width="34" height="30" rx="3"/><path d="M7 18h34M16 6v8M32 6v8"/><path d="M15 27l4 4 8-8"/><path d="M31 30l5-3"/>',
+		wolke: '<path d="M14 36a8 8 0 0 1-1-16 11 11 0 0 1 21-2 8 8 0 0 1 1 18z"/><path d="M24 33v-10M20 27l4-4 4 4"/>',
+		tacho: '<path d="M7 32a17 17 0 1 1 34 0"/><path d="M24 32l8-10"/><circle cx="24" cy="32" r="3"/><path d="M12 32h3M33 32h3M24 15v3M15 21l2 2M33 21l-2 2"/>',
+		frage: '<path d="M8 12a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H20l-8 7v-7a4 4 0 0 1-4-4z"/><path d="M20 15a4 4 0 1 1 5 4c-1 .5-1 1.5-1 2.5"/><path d="M24 26h.1"/>',
+		alle: '<rect x="7" y="7" width="14" height="14" rx="3"/><rect x="27" y="7" width="14" height="14" rx="3"/><rect x="7" y="27" width="14" height="14" rx="3"/><rect x="27" y="27" width="14" height="14" rx="3"/>',
+		ki: '<path d="M24 6l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/><path d="M37 28l1.5 4.5L43 34l-4.5 1.5L37 40l-1.5-4.5L31 34l4.5-1.5z"/><path d="M11 30l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>'
+	};
+	var IKON_JE_ID = {
+		"passwoerter": "schloss", "zwei-faktor": "handy", "passwortmanager": "tresor", "passkeys": "finger", "phishing": "angel",
+		"updates": "updates", "backups": "backup", "messenger": "chat", "quellenschutz": "schild", "bildverifikation": "bildlupe",
+		"foto-metadaten": "kamera", "deepfakes": "maske", "ki-eigene-daten": "chip", "lokale-modelle": "laptop", "transkription": "mikro",
+		"tokenoptimierung": "muenzen", "geo": "globus", "prompt-sammlung": "buch", "single-source-of-truth": "ziel", "wissensablage": "ordner",
+		"tab-chaos": "tabs", "mail-kalender-automatik": "kalender", "cloud-freigaben": "wolke", "eigenes-cockpit": "tacho"
+	};
+	var IKON_JE_BEREICH = { sicher: "schloss", pruefen: "bildlupe", ki: "ki", ordnung: "ordner", gruppe: "frage" };
+	function ikon(name, cls) {
+		return '<svg class="' + (cls || "ikon") + '" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + (IKON[name] || IKON.frage) + "</svg>";
+	}
+	function ikonFuer(k) { return IKON_JE_ID[k.id] || IKON_JE_BEREICH[k.bereich] || "frage"; }
+
+	/* ---------------- Show-Zeit, für alle Ansichten gleich ---------------- */
+	var versatz = 0; // Serverzeit minus Gerätezeit, damit Countdown und Auflösung überall gleich laufen
+	function zeitAbgleich(d) { if (d && d.jetzt) versatz = Date.parse(d.jetzt) - Date.now(); }
+	function serverJetzt() { return Date.now() + versatz; }
+	function restSek(ende) { return ende ? (Date.parse(ende) - serverJetzt()) / 1000 : null; }
+	var BEWEGUNG = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+	/* Zeitplan der Auflösung auf der Bühne. Die Handys warten genauso lange, bevor sie das Ergebnis zeigen. */
+	var AUF = { intro: 1400, platz: 1700, vorTrommel: 400, trommel: 2300, tafel: 900 };
+	function aufPlaetze(erg) { return Math.min(5, (erg || []).length); }
+	function aufTrommel(k) { return AUF.intro + Math.max(0, k - 1) * AUF.platz + AUF.vorTrommel; }
+	function aufDauer(erg) { var k = aufPlaetze(erg); return k ? aufTrommel(k) + AUF.trommel + AUF.tafel : 1500; }
+	function vibriere(muster) { try { if (navigator.vibrate) navigator.vibrate(muster); } catch (e) { /* egal */ } }
+
 	/* =====================================================================
 	 * 1. TEILNEHMENDE
 	 * ================================================================== */
 	function teilnehmende() {
-		var gid = geraetId();
-		var lage = null, kacheln = [], version = 0, offen = {}, signatur = "";
+		var gid = VORSCHAU_ECHT ? null : geraetId();
+		var lage = null, kacheln = [], version = 0, offen = {}, signatur = "", bannerSig = "";
+		var letzterEndspurt = null, endspurtBis = 0, siegGemeldet = {};
 		var pol;
 
 		function sortiert(liste) {
@@ -130,69 +192,149 @@
 			return g;
 		}
 
+		var filter = "alle", ersteDarstellung = true, gesehen = null, frisch = {};
 		function render() {
 			if (!lage) return;
 			var meine = lage.meine_stimmen || [];
 			var abst = lage.phase === "abstimmung";
-			var sig = JSON.stringify([version, lage.phase, meine, lage.runde && lage.runde.id, lage.stimmen_pro_person, Object.keys(offen)]);
-			renderBanner(meine);
+			var sig = JSON.stringify([version, lage.phase, meine, lage.runde && lage.runde.id, lage.stimmen_pro_person, filter]);
+			renderBanner();
 			if (sig === signatur) return;
+			var einflug = ersteDarstellung || signatur.indexOf('"' + filter + '"]') === -1;
 			signatur = sig;
+			// Neue Gruppenvorschläge seit der letzten Darstellung bekommen den Glanz
+			if (gesehen) kacheln.forEach(function (k) { if (!gesehen[k.id] && k.herkunft === "gruppe") frisch[k.id] = Date.now(); });
+			gesehen = {}; kacheln.forEach(function (k) { gesehen[k.id] = true; });
+			var wurzel = $("raster-wurzel");
+			wurzel.className = (abst ? "abstimmung-an" : "") + (einflug && BEWEGUNG ? " einflug" : "");
 			var g = sortiert(kacheln);
-			var html = "";
-			BEREICHE.forEach(function (b) {
-				var liste = g[b[0]] || [];
-				if (!liste.length && b[0] !== "gruppe") return;
-				html += '<section class="bereich b-' + b[0] + '"><h3>' + esc(b[1]) + "</h3>";
-				if (!liste.length) html += '<p class="leer">Noch nichts. Schlagt oben eigene Themen oder Fragen vor.</p>';
-				html += '<div class="raster">';
-				liste.forEach(function (k) {
-					var gew = meine.indexOf(k.id) !== -1;
-					var cls = "kachel b-" + k.bereich + (offen[k.id] ? " offen" : "") + (k.besprochen ? " besprochen" : "") + (gew ? " gewaehlt" : "");
-					html += '<div class="' + cls + '" data-id="' + esc(k.id) + '">' +
-						'<button type="button" class="kachel-kopf" aria-expanded="' + (offen[k.id] ? "true" : "false") + '"><span>' + esc(k.titel) + '</span><span class="pfeil" aria-hidden="true">▾</span></button>' +
-						'<div class="kachel-text">' + erlHtml(k.erlaeuterung) + "</div>";
-					if (k.herkunft === "gruppe" && k.bereich !== "gruppe") html += '<div class="marke">aus der Gruppe</div>';
-					if (abst && !k.besprochen) {
-						html += '<button type="button" class="btn stimm-knopf' + (gew ? "" : " primaer") + '" data-stimme="' + esc(k.id) + '">' +
-							(gew ? "✓ Deine Stimme · zurücknehmen" : "Stimme geben") + "</button>";
-					}
-					html += "</div>";
-				});
-				html += "</div></section>";
+			var chips = '<div class="chips" role="tablist">' + [["alle", "Alle"]].concat(BEREICHE).map(function (b) {
+				var n = b[0] === "alle" ? kacheln.length : (g[b[0]] || []).length;
+				if (!n && b[0] !== "alle" && b[0] !== "gruppe") return "";
+				return '<button type="button" role="tab" class="chip c-' + b[0] + (filter === b[0] ? " an" : "") + '" data-filter="' + b[0] + '" aria-selected="' + (filter === b[0]) + '">' +
+					ikon(b[0] === "alle" ? "alle" : IKON_JE_BEREICH[b[0]], "chip-ikon") + "<span>" + esc(b[0] === "ki" ? "KI" : b[1]) + "</span><small>" + n + "</small></button>";
+			}).join("") + "</div>";
+			var liste = [];
+			BEREICHE.forEach(function (b) { if (filter === "alle" || filter === b[0]) liste = liste.concat(g[b[0]] || []); });
+			var html = chips + '<div class="raster">';
+			if (!liste.length) html += '<p class="leer">Noch nichts. Bring oben dein Thema ins Rennen!</p>';
+			liste.forEach(function (k, i) {
+				var gew = meine.indexOf(k.id) !== -1;
+				var neu = frisch[k.id] && Date.now() - frisch[k.id] < 20000;
+				var gruppe = k.herkunft === "gruppe";
+				var cls = "kachel b-" + k.bereich + (gruppe ? " von-gruppe" : "") + (neu ? " neu" : "") + (k.besprochen ? " besprochen" : "") + (gew ? " gewaehlt" : "");
+				html += '<div class="' + cls + '" data-id="' + esc(k.id) + '" style="--i:' + i + '">' +
+					'<button type="button" class="kachel-kopf" aria-haspopup="dialog">' +
+					'<span class="feld">' + ikon(ikonFuer(k)) + "</span>" +
+					'<span class="titel">' + esc(k.titel) + "</span></button>" +
+					'<div class="kachel-text" hidden>' + erlHtml(k.erlaeuterung) + "</div>" +
+					(neu ? '<span class="neu-marke">neu!</span>' : gruppe ? '<span class="neu-marke ruhig">Gruppe</span>' : "") +
+					(gew ? '<span class="haken" aria-hidden="true">✓</span>' : "");
+				if (abst && !k.besprochen) {
+					html += '<button type="button" class="stimm-knopf" data-stimme="' + esc(k.id) + '" aria-label="' + (gew ? "Stimme zurücknehmen: " : "Stimme geben: ") + esc(k.titel) + '">' +
+						'<span class="pille">' + (gew ? "Deine Stimme" : "Stimme geben") + "</span></button>" +
+						'<button type="button" class="kachel-info" data-info="' + esc(k.id) + '" aria-label="Erläuterung">i</button>';
+				}
+				html += "</div>";
 			});
-			$("raster-wurzel").innerHTML = html;
+			wurzel.innerHTML = html + "</div>";
+			ersteDarstellung = false;
 		}
 
-		function renderBanner(meine) {
+		/* Detailkarte: die Kachel zoomt auf */
+		function detailAuf(id, quelle) {
+			var k = kacheln.filter(function (x) { return x.id === id; })[0];
+			if (!k) return;
+			var d = $("detail");
+			var abst = lage.phase === "abstimmung" && !k.besprochen && !VORSCHAU_ECHT;
+			var gew = (lage.meine_stimmen || []).indexOf(id) !== -1;
+			d.innerHTML = '<div class="detail-karte b-' + esc(k.bereich) + (k.herkunft === "gruppe" ? " von-gruppe" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(k.titel) + '">' +
+				'<div class="detail-kopf">' + ikon(ikonFuer(k)) + "<small>" + esc(BEREICH_NAME[k.bereich] || "") + (k.herkunft === "gruppe" ? " · aus der Gruppe" : "") + "</small><h2>" + esc(k.titel) + "</h2></div>" +
+				'<div class="detail-text">' + erlHtml(k.erlaeuterung) + "</div>" +
+				(abst ? '<button type="button" class="btn stimm-knopf gross' + (gew ? "" : " primaer") + '" data-stimme="' + esc(id) + '">' + (gew ? "✓ Deine Stimme · zurücknehmen" : "Stimme geben") + "</button>" : "") +
+				'<p class="detail-zu">Zum Schließen tippen</p></div>';
+			if (quelle && BEWEGUNG) {
+				var r = quelle.getBoundingClientRect();
+				d.style.setProperty("--ox", Math.round(r.left + r.width / 2) + "px");
+				d.style.setProperty("--oy", Math.round(r.top + r.height / 2) + "px");
+			}
+			d.hidden = false;
+			d.classList.remove("auf"); void d.offsetWidth; d.classList.add("auf");
+		}
+		function detailZu() { $("detail").hidden = true; }
+		$("detail").addEventListener("click", function (evt) {
+			var sk = evt.target.closest(".stimm-knopf");
+			if (sk) { stimme(sk); setTimeout(detailZu, 250); return; }
+			detailZu();
+		});
+		document.addEventListener("keydown", function (evt) { if (evt.key === "Escape") detailZu(); });
+
+		function cdHtml() {
+			var r = restSek(lage.countdown_ende);
+			if (r === null) return "";
+			return '<div class="cd' + (r <= 10 ? " knapp" : "") + '" id="tn-cd">' + (r > 0 ? Math.ceil(r) : "0") + "<small>" + (r > 0 ? "Sekunden" : "Zeit um") + "</small></div>";
+		}
+
+		function renderBanner() {
 			var b = $("banner");
 			var p = lage.phase;
+			var meine = lage.meine_stimmen || [];
 			var max = (lage.runde && lage.runde.stimmen_pro_person) || lage.stimmen_pro_person;
+			var html = "", cls = "banner";
+			// Endspurt: Einblendung und Vibration, einmal je Auslösung
+			if (p === "abstimmung" && lage.endspurt_seit && lage.endspurt_seit !== letzterEndspurt) {
+				var alt = (serverJetzt() - Date.parse(lage.endspurt_seit)) / 1000;
+				if (letzterEndspurt !== null || alt < 6) { endspurtBis = Date.now() + 3200; vibriere([120, 80, 120, 80, 220]); }
+				letzterEndspurt = lage.endspurt_seit;
+			} else if (letzterEndspurt === null) letzterEndspurt = lage.endspurt_seit || "";
 			if (p === "abstimmung") {
 				var uebrig = Math.max(0, max - meine.length);
 				var punkte = "";
 				for (var i = 0; i < max; i++) punkte += '<i class="' + (i < meine.length ? "voll" : "") + '"></i>';
-				b.className = "banner laeuft";
-				b.innerHTML = "<strong>Abstimmung läuft · Runde " + esc(lage.runde.nr) + "</strong>" +
-					(uebrig ? "Noch " + uebrig + " von " + max + " " + stimmenWort(max) + ". Tippt auf „Stimme geben“." :
-						"Alle " + max + " " + stimmenWort(max) + " vergeben. Zurücknehmen geht bis zum Stopp.") +
-					' <span class="punkte" aria-hidden="true">' + punkte + "</span>" +
+				var r = restSek(lage.countdown_ende);
+				cls = "banner laeuft";
+				html = '<div class="reihe"><div><strong>Abstimmung läuft · Runde ' + esc(lage.runde.nr) + "</strong>" +
+					(r !== null && r <= 0 ? "Die Zeit ist um. Gleich kommt die Auflösung." :
+						uebrig ? "Noch " + uebrig + " von " + max + " " + stimmenWort(max) + ". Drück auf „Stimme geben“." :
+							"Alle " + max + " " + stimmenWort(max) + " vergeben. Zurücknehmen geht bis zum Stopp.") +
+					' <span class="punkte" aria-hidden="true">' + punkte + "</span></div>" + cdHtml() + "</div>" +
+					(Date.now() < endspurtBis ? '<span class="flash">ENDSPURT!</span>' : "") +
 					'<div class="meldung fehler" id="stimm-meldung"></div>';
-				b.hidden = false;
 			} else if (p === "gestoppt") {
-				b.className = "banner";
-				b.innerHTML = "<strong>Abstimmung beendet</strong>Die Auflösung kommt gleich auf der Leinwand.";
-				b.hidden = false;
+				cls = "banner spannung-h";
+				html = '<strong>Abstimmung beendet</strong>Auflösung auf der Leinwand. Schaut nach vorn!<div class="trommel" aria-hidden="true"><i></i><i></i><i></i></div>';
 			} else if (p === "ergebnis" && lage.ergebnis) {
-				b.className = "banner";
-				b.innerHTML = "<strong>Ergebnis Runde " + esc(lage.runde.nr) + "</strong>" + ergebnisListe(lage.ergebnis, lage.runde.gleichstand);
-				b.hidden = false;
+				var seit = lage.ergebnis_seit ? (serverJetzt() - Date.parse(lage.ergebnis_seit)) : 1e9;
+				if (seit < aufDauer(lage.ergebnis) + 400) {
+					cls = "banner spannung-h";
+					html = "<strong>Die Auflösung läuft</strong>Auf der Leinwand wird gerade aufgedeckt …<div class=\"trommel\" aria-hidden=\"true\"><i></i><i></i><i></i></div>";
+				} else {
+					var erg = lage.ergebnis, platz = 0;
+					erg.forEach(function (e, i) { if (!platz && meine.indexOf(e.id) !== -1) platz = i + 1; });
+					var gross;
+					if (platz === 1) gross = "Dein Thema hat gewonnen!";
+					else if (platz) gross = "Dein Thema: Platz " + platz;
+					else gross = erg.length ? "Gewonnen hat: " + esc(erg[0].titel) : "Keine Stimmen in dieser Runde";
+					cls = "banner sieg" + (platz === 1 ? " gewonnen" : "");
+					if (platz === 1 && !siegGemeldet[lage.runde.id]) { siegGemeldet[lage.runde.id] = true; vibriere([200, 100, 200, 100, 400]); }
+					html = '<div class="gross">' + gross + "</div><strong>Ergebnis Runde " + esc(lage.runde.nr) + "</strong>" +
+						(lage.buehne_frei && erg.length ? "Jetzt im Gespräch: " + esc(erg[0].titel) : "") + ergebnisListe(erg, lage.runde.gleichstand);
+				}
 			} else if (lage.letzte_runde && lage.letzte_runde.ergebnis && lage.letzte_runde.ergebnis.length) {
-				b.className = "banner";
-				b.innerHTML = "<strong>Zuletzt gewählt: " + esc(lage.letzte_runde.ergebnis[0].titel) + "</strong>Die nächste Abstimmung startet die Moderation.";
-				b.hidden = false;
-			} else {
-				b.hidden = true;
+				html = "<strong>Zuletzt gewählt: " + esc(lage.letzte_runde.ergebnis[0].titel) + "</strong>Die nächste Runde startet die Moderation. Bringt bis dahin noch Themen ins Rennen.";
+			}
+			// Nur die Countdown-Zahl ändert sich jede Sekunde; der Rest nur bei echtem Wechsel.
+			var ohneCd = html.replace(/<div class="cd[^"]*" id="tn-cd">.*?<\/div>/, "CD");
+			if (!html) { b.hidden = true; bannerSig = ""; return; }
+			b.hidden = false;
+			if (ohneCd + cls !== bannerSig) { bannerSig = ohneCd + cls; b.className = cls; b.innerHTML = html; }
+			else {
+				var cd = $("tn-cd");
+				var r2 = restSek(lage.countdown_ende);
+				if (cd && r2 !== null) {
+					cd.className = "cd" + (r2 <= 10 ? " knapp" : "");
+					cd.firstChild.nodeValue = r2 > 0 ? String(Math.ceil(r2)) : "0";
+				}
 			}
 		}
 
@@ -205,32 +347,50 @@
 				}).join("") + "</ol>";
 		}
 
+		var bestTimer = null;
+		function bestaetigen(titel) {
+			var el = $("bestaetigung");
+			$("bestaetigung-text").textContent = titel;
+			el.hidden = true; void el.offsetWidth; el.hidden = false;
+			vibriere([60, 40, 120]);
+			clearTimeout(bestTimer);
+			bestTimer = setTimeout(function () { el.hidden = true; }, 1700);
+		}
+
 		$("raster-wurzel").addEventListener("click", function (evt) {
+			var chip = evt.target.closest(".chip");
+			if (chip) { filter = chip.getAttribute("data-filter"); render(); return; }
+			var info = evt.target.closest(".kachel-info");
+			if (info) { detailAuf(info.getAttribute("data-info"), info.closest(".kachel")); return; }
 			var sk = evt.target.closest(".stimm-knopf");
-			if (sk) {
+			if (sk) { stimme(sk); return; }
+			var kopf = evt.target.closest(".kachel-kopf");
+			if (kopf) detailAuf(kopf.parentNode.getAttribute("data-id"), kopf.parentNode);
+		});
+
+		function stimme(sk) {
+			{
+				if (VORSCHAU_ECHT) { detailAuf(sk.getAttribute("data-stimme"), sk.closest(".kachel")); return; }
 				var id = sk.getAttribute("data-stimme");
 				var gew = (lage.meine_stimmen || []).indexOf(id) !== -1;
 				sk.disabled = true;
 				rpc(gew ? "jona_zuruecknehmen" : "jona_abstimmen", { p_geraet: gid, p_kachel: id }).then(function (r) {
-					if (!r.ok) { var m = $("stimm-meldung"); if (m) m.textContent = fehlerText(r); sk.disabled = false; }
+					if (!r.ok) { var m = $("stimm-meldung"); if (m) m.textContent = fehlerText(r); sk.disabled = false; vibriere(200); }
 					else {
 						if (gew) lage.meine_stimmen = lage.meine_stimmen.filter(function (x) { return x !== id; });
-						else lage.meine_stimmen = (lage.meine_stimmen || []).concat([id]);
+						else {
+							lage.meine_stimmen = (lage.meine_stimmen || []).concat([id]);
+							var k = kacheln.filter(function (x) { return x.id === id; })[0];
+							bestaetigen(k ? k.titel : "");
+						}
 						render();
 					}
 					pol.jetzt();
 				}).catch(function () { sk.disabled = false; var m = $("stimm-meldung"); if (m) m.textContent = "Keine Verbindung. Bitte noch einmal tippen."; });
-				return;
 			}
-			var kopf = evt.target.closest(".kachel-kopf");
-			if (kopf) {
-				var kid = kopf.parentNode.getAttribute("data-id");
-				if (offen[kid]) delete offen[kid]; else offen[kid] = true;
-				render();
-			}
-		});
+		}
 
-		/* Vorschlagsdialog */
+		/* Vorschlagsdialog: der erste Spielzug */
 		var dlg = $("dialog-vorschlag");
 		function dialogAuf() {
 			var rest = Math.max(0, 3 - ((lage && lage.meine_vorschlaege) || 0));
@@ -238,7 +398,7 @@
 			$("vorschlag-meldung").textContent = "";
 			$("vorschlag-meldung").className = "meldung";
 			if (!rest) {
-				f.innerHTML = "<p>Ihr habt schon drei Themen vorgeschlagen. Danke!</p>";
+				f.innerHTML = "<p>Du hast schon drei Themen ins Rennen gebracht. Danke!</p>";
 				$("vorschlag-senden").hidden = true;
 			} else {
 				$("vorschlag-senden").hidden = false;
@@ -261,7 +421,7 @@
 			var werte = Array.prototype.map.call(document.querySelectorAll("#vorschlag-felder input"), function (i) { return i.value.trim(); })
 				.filter(function (v) { return v.length; });
 			var m = $("vorschlag-meldung");
-			if (!werte.length) { m.className = "meldung fehler"; m.textContent = "Schreibt mindestens ein Thema hinein oder tippt auf „Jetzt nicht“."; return; }
+			if (!werte.length) { m.className = "meldung fehler"; m.textContent = "Schreib mindestens ein Thema hinein oder tippe auf „Später“."; return; }
 			if (werte.some(function (v) { return v.length < 3; })) { m.className = "meldung fehler"; m.textContent = "Bitte mindestens 3 Zeichen je Thema."; return; }
 			$("vorschlag-senden").disabled = true;
 			var kette = Promise.resolve(), fehler = null, ok = 0;
@@ -276,18 +436,25 @@
 				$("vorschlag-senden").disabled = false;
 				pol.jetzt();
 				if (fehler) { m.className = "meldung fehler"; m.textContent = (ok ? ok + " angekommen. " : "") + (fehler.fehler === "netz" ? "Keine Verbindung, bitte noch einmal." : fehlerText(fehler)); return; }
-				m.className = "meldung gut"; m.textContent = "Danke! Eure Themen stehen jetzt bei allen im Raster.";
-				setTimeout(dialogZu, 1100);
+				m.className = "meldung gut"; m.textContent = "Danke! " + (ok === 1 ? "Dein Thema ist" : "Deine Themen sind") + " im Rennen und fliegt gerade auf die Leinwand.";
+				vibriere([60, 40, 60]);
+				setTimeout(dialogZu, 1400);
 			});
 		});
 
 		var ersterAbruf = true;
 		pol = poller(function () { return rpc("jona_lage", { p_geraet: gid, p_version: version }); }, function (d) {
+			zeitAbgleich(d);
+			if (VORSCHAU_ABST && d.phase !== "abstimmung") {
+				d.phase = "abstimmung"; d.countdown_ende = null; d.endspurt_seit = null;
+				d.runde = { id: 0, nr: "(Vorschau)", stimmen_pro_person: d.stimmen_pro_person };
+			}
 			lage = d;
 			if (d.kacheln) { kacheln = d.kacheln; version = d.kachel_version; }
 			render();
 			var b = $("knopf-vorschlagen");
-			b.textContent = (d.meine_vorschlaege >= 3) ? "✓ 3 Themen vorgeschlagen" : "＋ Thema vorschlagen";
+			b.textContent = (d.meine_vorschlaege >= 3) ? "✓ 3 Themen im Rennen" : "＋ Thema ins Rennen";
+			if (ersterAbruf && VORSCHAU_ECHT) { ersterAbruf = false; b.disabled = true; }
 			if (ersterAbruf) {
 				ersterAbruf = false;
 				var gesehen = null;
@@ -295,7 +462,10 @@
 				if (!gesehen && d.meine_vorschlaege === 0 && d.phase !== "abstimmung") dialogAuf();
 			}
 		});
+		// Countdown, Endspurt-Einblendung und Auflösungsende ohne neuen Abruf nachführen
+		setInterval(function () { if (lage) renderBanner(); }, 250);
 	}
+
 
 	/* =====================================================================
 	 * Moderations-PIN (für Moderation und Bühnenknöpfe)
@@ -314,72 +484,91 @@
 		});
 	}
 
+
 	/* =====================================================================
-	 * 2. BÜHNE
+	 * 2. BÜHNE: Fernsehquiz-Studio
 	 * ================================================================== */
-	var ton = { an: false, ctx: null };
-	function audio() {
-		if (!ton.an) return null;
-		if (!ton.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ton.ctx = new C(); }
-		if (ton.ctx.state === "suspended") ton.ctx.resume();
-		return ton.ctx;
+	var show = { gestartet: false, lokal: true, fern: true, laut: 80, pulsAn: false };
+	function tonAktiv() { return show.gestartet && show.lokal && show.fern && !!window.Klang; }
+	function klang(name) {
+		if (!tonAktiv()) return 0;
+		try { return window.Klang.spiele(name) || 0; } catch (e) { return 0; }
 	}
-	function piep(freq, dauer, typ, lautst, wann) {
-		var c = audio(); if (!c) return;
-		var t = c.currentTime + (wann || 0);
-		var o = c.createOscillator(), g = c.createGain();
-		o.type = typ || "triangle"; o.frequency.value = freq;
-		g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(lautst || 0.2, t + 0.02);
-		g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
-		o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dauer + 0.05);
+	function pulsSetzen(an) {
+		an = !!an && tonAktiv();
+		if (an === show.pulsAn) return;
+		show.pulsAn = an;
+		try { if (window.Klang) window.Klang.puls(an); } catch (e) { /* egal */ }
 	}
-	function trommelwirbel(sek) {
-		var c = audio(); if (!c) return;
-		var len = Math.floor(c.sampleRate * 0.05), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
-		for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-		var n = Math.floor(sek / 0.055);
-		for (var j = 0; j < n; j++) {
-			var s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
-			f.type = "bandpass"; f.frequency.value = 900; f.Q.value = 0.7;
-			s.buffer = buf; g.gain.value = 0.15 + 0.55 * (j / n);
-			s.connect(f); f.connect(g); g.connect(c.destination);
-			s.start(c.currentTime + j * 0.055 + Math.random() * 0.01);
-		}
-	}
-	function fanfare() {
-		[[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4]].forEach(function (x) { piep(x[0], 0.5, "triangle", 0.22, x[1]); });
-		[523, 659, 784, 1047].forEach(function (f) { piep(f, 1.4, "sawtooth", 0.05, 0.62); });
+	var gedrosselt = {};
+	function klangGedrosselt(name, ms) {
+		var t = Date.now();
+		if (gedrosselt[name] && t - gedrosselt[name] < ms) return;
+		gedrosselt[name] = t; klang(name);
 	}
 
+	/* Studio-Hintergrund wie in der Thesen-Bühne: Strahlen, Lichtkegel, Studioboden, Funkeln. */
+	function studioSvg() {
+		var cx = 800, cy = 380, s = '<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
+			'<linearGradient id="kegelverlauf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+		s += '<g class="spin" style="transform-origin:' + cx + 'px ' + cy + 'px">';
+		for (var i = 0; i < 24; i++) {
+			var a = i * Math.PI / 12, b = a + Math.PI / 24;
+			s += '<polygon points="' + cx + "," + cy + " " + (cx + 1800 * Math.cos(a)).toFixed(0) + "," + (cy + 1800 * Math.sin(a)).toFixed(0) + " " + (cx + 1800 * Math.cos(b)).toFixed(0) + "," + (cy + 1800 * Math.sin(b)).toFixed(0) + '" fill="#fff" opacity=".05"/>';
+		}
+		s += "</g>";
+		[[180, 70, -2], [520, 50, -5], [1080, 55, -1], [1420, 75, -7], [800, 45, -4]].forEach(function (k) {
+			var x = k[0], w = k[1];
+			s += '<polygon class="beam" style="transform-origin:' + x + 'px 0;animation-delay:' + k[2] + 's;animation-duration:' + (7 + (x % 5)) + 's" points="' +
+				(x - w / 3) + ",0 " + (x + w / 3) + ",0 " + (x + w * 6) + ",900 " + (x - w * 6) + ',900" fill="url(#kegelverlauf)" opacity=".26"/>';
+		});
+		s += '<rect y="700" width="1600" height="200" fill="#000" opacity=".22"/><g stroke="#fff" opacity=".13" stroke-width="2">';
+		for (var j = -14; j <= 14; j++) s += '<line x1="' + (800 + j * 34) + '" y1="700" x2="' + (800 + j * 300) + '" y2="900"/>';
+		[710, 726, 750, 784, 832, 896].forEach(function (y) { s += '<line x1="0" y1="' + y + '" x2="1600" y2="' + y + '"/>'; });
+		s += "</g>";
+		for (var n = 0; n < 18; n++) {
+			var x = (n * 397) % 1600, y = 30 + ((n * 211) % 620), r = 4 + (n % 5) * 2;
+			s += '<path class="tw" style="animation-delay:-' + ((n * 0.37) % 2.6).toFixed(2) + 's" d="M' + x + " " + (y - r * 2) + "Q" + x + " " + y + " " + (x + r * 2) + " " + y + "Q" + x + " " + y + " " + x + " " + (y + r * 2) + "Q" + x + " " + y + " " + (x - r * 2) + " " + y + "Q" + x + " " + y + " " + x + " " + (y - r * 2) + 'Z" fill="#fff"/>';
+		}
+		return s + "</svg>";
+	}
+
+	var konfettiLaeuft = false;
 	function konfetti() {
+		if (!BEWEGUNG) return;
 		var cv = $("konfetti"), ctx = cv.getContext("2d");
-		var w = cv.width = cv.offsetWidth * (window.devicePixelRatio || 1);
-		var h = cv.height = cv.offsetHeight * (window.devicePixelRatio || 1);
-		var farben = ["#F2C029", "#FFE68A", "#C29A21", "#1A56C4", "#FFFFFF", "#A0336B"];
+		var dpr = window.devicePixelRatio || 1;
+		var w = cv.width = cv.offsetWidth * dpr;
+		var h = cv.height = cv.offsetHeight * dpr;
+		var farben = ["#F2C029", "#FFE68A", "#C29A21", "#FFFFFF", "#D45AA0", "#5B8DEB"];
 		var teile = [];
-		for (var i = 0; i < 220; i++) teile.push({
-			x: Math.random() * w, y: -Math.random() * h * 0.8, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4,
-			r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3, s: (6 + Math.random() * 10) * (window.devicePixelRatio || 1),
-			f: farben[i % farben.length]
+		for (var i = 0; i < 260; i++) teile.push({
+			x: w / 2 + (Math.random() - 0.5) * w * 0.2, y: h * 0.75, vx: (Math.random() - 0.5) * 26 * dpr, vy: -(14 + Math.random() * 18) * dpr,
+			r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3, s: (7 + Math.random() * 11) * dpr, f: farben[i % farben.length]
 		});
 		var start = performance.now();
+		konfettiLaeuft = true;
 		function bild(t) {
 			ctx.clearRect(0, 0, w, h);
 			var alt = t - start;
 			teile.forEach(function (p) {
-				p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vy += 0.03;
-				if (alt < 3500 && p.y > h) { p.y = -20; p.vy = 2 + Math.random() * 3; }
+				p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vy += 0.5 * dpr; p.vx *= 0.985;
+				if (p.vy > 3 * dpr) p.vy = 3 * dpr + Math.sin(alt / 200 + p.r) * dpr;
+				if (alt < 5000 && p.y > h + 20) { p.y = -20; p.x = Math.random() * w; p.vy = 2 * dpr; p.vx = (Math.random() - 0.5) * 3 * dpr; }
 				ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.f;
 				ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
 			});
-			if (alt < 7000) requestAnimationFrame(bild); else ctx.clearRect(0, 0, w, h);
+			if (alt < 9000 && konfettiLaeuft) requestAnimationFrame(bild); else { ctx.clearRect(0, 0, w, h); konfettiLaeuft = false; }
 		}
 		requestAnimationFrame(bild);
 	}
 
 	function buehne() {
+		$("studio").innerHTML = studioSvg();
 		var adresse = (location.origin + location.pathname).replace(/index\.html$/, "");
-		$("buehne-adresse").textContent = adresse.replace(/^https?:\/\//, "").replace(/\/$/, "");
+		var kurz = adresse.replace(/^https?:\/\//, "").replace(/\/$/, "");
+		$("buehne-adresse").textContent = kurz;
+		$("mini-adresse").textContent = kurz;
 		var qrVersuch = 0;
 		function qrZeichnen() {
 			if (!window.QRCode && qrVersuch === 0) {
@@ -393,6 +582,7 @@
 			}
 			if (window.QRCode) {
 				new window.QRCode($("qr"), { text: adresse, width: 512, height: 512, colorDark: "#1A1A1A", colorLight: "#FFFFFF", correctLevel: window.QRCode.CorrectLevel.M });
+				new window.QRCode($("mini-qr"), { text: adresse, width: 256, height: 256, colorDark: "#1A1A1A", colorLight: "#FFFFFF", correctLevel: window.QRCode.CorrectLevel.M });
 			} else {
 				$("qr").innerHTML = '<p class="qr-ersatz">QR-Code konnte nicht geladen werden. Bitte die Adresse abtippen.</p>';
 			}
@@ -402,21 +592,37 @@
 			if (window.QRCode || n >= 15) qrZeichnen(); else setTimeout(function () { warte(n + 1); }, 200);
 		})(0);
 
-		$("b-ton").addEventListener("click", function () {
-			ton.an = !ton.an;
-			this.textContent = ton.an ? "Ton: an" : "Ton: aus";
-			this.setAttribute("aria-pressed", ton.an ? "true" : "false");
-			if (ton.an) piep(880, 0.15, "sine", 0.15);
+		var tonKnopf = $("b-ton");
+		function tonKnopfZeigen() {
+			var an = tonAktiv();
+			tonKnopf.textContent = !show.fern ? "Ton: aus (Moderation)" : an ? "Ton: an" : "Ton: aus";
+			tonKnopf.setAttribute("aria-pressed", an ? "true" : "false");
+		}
+		function showStarten() {
+			show.gestartet = true; show.lokal = true;
+			$("start-schicht").hidden = true;
+			if (window.Klang) { try { window.Klang.lautstaerke(show.laut / 100); } catch (e) { /* egal */ } }
+			klang("auftakt");
+			tonKnopfZeigen();
+			if (lage) pulsSetzen(lage.phase === "abstimmung");
+		}
+		$("b-start").addEventListener("click", showStarten);
+		tonKnopf.addEventListener("click", function () {
+			if (!show.gestartet) { showStarten(); return; }
+			show.lokal = !show.lokal;
+			tonKnopfZeigen();
+			pulsSetzen(lage && lage.phase === "abstimmung");
+			if (show.lokal) klang("stimme");
 		});
+		tonKnopfZeigen();
 
-		var gezeigt = {}; // runde_id -> true, Animation einmal je Runde und Tab
-		var lage = null, laeuftShow = false;
+		var lage = null, phaseVorher = null, kachelCache = [], version = 0;
+		var gezeigt = {}, laeuftShow = false;
 		var aktion = $("b-aktion");
 		aktion.addEventListener("click", function () {
 			var was = aktion.getAttribute("data-was");
 			var name = { stoppen: "jona_mod_runde_stoppen", zeigen: "jona_mod_ergebnis_zeigen", weiter: "jona_mod_naechste_runde", starten: "jona_mod_runde_starten" }[was];
 			if (!name) return;
-			if (was === "zeigen") audio();
 			aktion.disabled = true;
 			modRpc(name, was === "weiter" ? { p_gewinner_besprochen: true } : {}).then(function (r) {
 				aktion.disabled = false;
@@ -424,91 +630,264 @@
 				pol.jetzt();
 			}).catch(function () { aktion.disabled = false; alert("Keine Verbindung."); });
 		});
-
 		function steuerKnopf(was, text) {
 			if (!was) { aktion.hidden = true; return; }
 			aktion.hidden = false; aktion.setAttribute("data-was", was); aktion.textContent = text;
 			aktion.className = "btn klein" + (was === "weiter" ? " primaer" : "");
 		}
 
+		/* --- Zähler mit Hüpfer --- */
+		function hops(el) { el.classList.remove("hops"); void el.offsetWidth; el.classList.add("hops"); }
+		var geraeteAlt = null;
+		function geraeteZeigen(n) {
+			var el = $("b-geraete");
+			el.textContent = n;
+			$("b-geraete-wort").textContent = n === 1 ? "ist dabei" : "sind dabei";
+			if (geraeteAlt !== null && n > geraeteAlt) { hops(el); klangGedrosselt("stimme", 500); }
+			geraeteAlt = n;
+		}
+
+		/* --- Themen der Gruppe fliegen ein --- */
+		var bekannt = null;
+		function tickerZeigen() {
+			var gruppe = kachelCache.filter(function (k) { return k.herkunft === "gruppe"; });
+			$("b-themen").textContent = gruppe.length;
+			var neueste = gruppe.slice().sort(function (a, b) { return String(b.erstellt).localeCompare(String(a.erstellt)); }).slice(0, 12);
+			var t = $("b-ticker");
+			if (!neueste.length) { t.innerHTML = '<span class="leer">Noch keine Vorschläge. Scannt den Code!</span>'; bekannt = bekannt || {}; return; }
+			var neu = 0;
+			t.innerHTML = neueste.map(function (k) {
+				var istNeu = bekannt && !bekannt[k.id];
+				if (istNeu) neu++;
+				return '<span class="' + (istNeu ? "neu" : "") + '">' + esc(k.titel) + "</span>";
+			}).join("");
+			bekannt = {};
+			gruppe.forEach(function (k) { bekannt[k.id] = true; });
+			if (neu) klangGedrosselt("wusch", 1200);
+		}
+
+		/* --- Stimmen fliegen als Lichtpunkte auf die Tafel --- */
+		var angezeigt = null, unterwegs = 0, zielStimmen = 0;
+		function stimmenZeigen(n) {
+			zielStimmen = n;
+			var el = $("b-stimmen");
+			if (angezeigt === null || !BEWEGUNG || $("szene-abst").hidden || n < angezeigt) { angezeigt = n; el.textContent = n; return; }
+			var fehlt = n - angezeigt - unterwegs;
+			for (var i = 0; i < fehlt; i++) {
+				if (i < 12) setTimeout(fliege, i * 140); else { angezeigt++; el.textContent = angezeigt; }
+			}
+		}
+		function fliege() {
+			var ziel = $("b-stimmen").getBoundingClientRect();
+			if (!ziel.width || !document.body.animate) { angezeigt = zielStimmen; $("b-stimmen").textContent = angezeigt; return; }
+			var x0 = window.innerWidth * (0.1 + Math.random() * 0.8), y0 = window.innerHeight + 30;
+			var x1 = ziel.left + ziel.width / 2, y1 = ziel.top + ziel.height / 2;
+			var mx = (x0 + x1) / 2 + (Math.random() - 0.5) * window.innerWidth * 0.3, my = Math.min(y0, y1) - window.innerHeight * 0.15;
+			var l = document.createElement("div");
+			l.className = "licht";
+			$("flug").appendChild(l);
+			unterwegs++;
+			var anim = l.animate([
+				{ transform: "translate(" + x0 + "px," + y0 + "px) scale(.6)", opacity: 0.4 },
+				{ transform: "translate(" + mx + "px," + my + "px) scale(1.5)", opacity: 1, offset: 0.55 },
+				{ transform: "translate(" + x1 + "px," + y1 + "px) scale(.5)", opacity: 1 }
+			], { duration: 1000 + Math.random() * 500, easing: "cubic-bezier(.3,0,.6,1)" });
+			anim.onfinish = function () {
+				l.remove(); unterwegs = Math.max(0, unterwegs - 1);
+				angezeigt = Math.min(zielStimmen, angezeigt + 1);
+				var el = $("b-stimmen"); el.textContent = angezeigt; hops(el);
+				var tf = $("stimmen-tafel"); tf.classList.remove("glanz"); void tf.offsetWidth; tf.classList.add("glanz");
+				klangGedrosselt("stimme", 120);
+			};
+		}
+
+		/* --- Live-Balken (nur wenn die Moderation sie zeigt) --- */
+		function liveZeigen(d) {
+			var el = $("b-live");
+			if (!d.balken_sichtbar || !d.zaehlung) {
+				if (!el.querySelector(".verdeckt")) el.innerHTML = '<div class="verdeckt"><i></i><i></i><i></i><i></i><i></i><p>Zwischenstand verdeckt<small>Die Auflösung gibt es nach dem Stopp.</small></p></div>';
+				return;
+			}
+			var z = d.zaehlung, ids = Object.keys(z).sort(function (a, b) { return z[b] - z[a]; }).slice(0, 6);
+			var max = ids.length ? z[ids[0]] : 1;
+			if (!ids.length) { el.innerHTML = '<div class="verdeckt"><p>Noch keine Stimmen</p></div>'; return; }
+			var titel = {};
+			kachelCache.forEach(function (k) { titel[k.id] = k.titel; });
+			var sig = JSON.stringify(ids.map(function (i) { return [i, z[i]]; }));
+			if (el.getAttribute("data-sig") === sig) return;
+			var neuBau = !el.querySelector(".live-zeile") || el.getAttribute("data-ids") !== ids.join(",");
+			if (neuBau) {
+				el.innerHTML = ids.map(function (id) {
+					return '<div class="live-zeile" data-id="' + esc(id) + '"><div class="spur"><div class="fuell"></div><div class="name">' + esc(titel[id] || id) + '</div></div><span class="zahl"></span></div>';
+				}).join("");
+				el.setAttribute("data-ids", ids.join(","));
+			}
+			ids.forEach(function (id) {
+				var r = el.querySelector('.live-zeile[data-id="' + id + '"]');
+				if (!r) return;
+				r.querySelector(".zahl").textContent = z[id];
+				var f = r.querySelector(".fuell");
+				setTimeout(function () { f.style.width = Math.max(4, Math.round(100 * z[id] / max)) + "%"; }, 30);
+			});
+			el.setAttribute("data-sig", sig);
+		}
+
+		/* --- Countdown --- */
+		var cdLetzte = null, cdGong = null;
+		function uhrTick() {
+			var uhr = $("b-uhr");
+			if (!lage || lage.phase !== "abstimmung" || !lage.countdown_ende) { uhr.hidden = true; cdLetzte = null; return; }
+			var r = restSek(lage.countdown_ende), sek = Math.max(0, Math.ceil(r));
+			uhr.hidden = false;
+			$("b-uhr-zahl").textContent = sek > 0 ? sek : "0";
+			$("b-uhr-wort").textContent = sek > 0 ? "Sekunden" : "Zeit um";
+			uhr.className = "uhr" + (sek <= 0 ? " um" : sek <= 10 ? " knapp" : "");
+			if (sek !== cdLetzte) {
+				if (sek > 0 && sek <= 10 && cdLetzte !== null) klang("tick");
+				if (sek === 0 && cdLetzte !== null && cdGong !== lage.countdown_ende) { cdGong = lage.countdown_ende; klang("gong"); pulsSetzen(false); }
+				cdLetzte = sek;
+			}
+			if (sek === 0) { $("b-status").textContent = "Zeit ist um!"; $("b-status").className = "phase-schild"; }
+		}
+		setInterval(uhrTick, 200);
+
+		/* --- Endspurt --- */
+		var endspurtGesehen = null;
+		function endspurtPruefen(d) {
+			var e = d.phase === "abstimmung" ? d.endspurt_seit : null;
+			if (endspurtGesehen === null) { endspurtGesehen = e || ""; return; }
+			if (e && e !== endspurtGesehen) {
+				endspurtGesehen = e;
+				var el = $("endspurt");
+				el.hidden = true; void el.offsetWidth; el.hidden = false;
+				klang("wusch");
+				setTimeout(function () { el.hidden = true; }, 2900);
+			}
+		}
+
 		function render(d) {
+			zeitAbgleich(d);
 			lage = d;
-			$("b-geraete").textContent = d.geraete;
-			$("b-stimmen").textContent = d.stimmen_gesamt;
-			if (d.kacheln) $("b-themen").textContent = d.kacheln.filter(function (k) { return k.herkunft === "gruppe"; }).length;
-			var st = $("b-status");
+			show.fern = d.ton_an !== false;
+			if (typeof d.lautstaerke === "number" && d.lautstaerke !== show.laut) {
+				show.laut = d.lautstaerke;
+				if (show.gestartet && window.Klang) { try { window.Klang.lautstaerke(show.laut / 100); } catch (e) { /* egal */ } }
+			}
+			tonKnopfZeigen();
+			if (d.kacheln) { kachelCache = d.kacheln; version = d.kachel_version; }
+			geraeteZeigen(d.geraete_gesamt != null ? d.geraete_gesamt : d.geraete);
+			tickerZeigen();
+
 			var max = (d.runde && d.runde.stimmen_pro_person) || d.stimmen_pro_person;
+			var st = $("b-status");
+			$("b-runde").textContent = d.runde ? "Runde " + d.runde.nr : "Begriffe-Raster";
+			var lobby = d.phase === "bereit";
+			if (phaseVorher && phaseVorher !== d.phase) {
+				if (d.phase === "abstimmung") { klang("auftakt"); setTimeout(function () { pulsSetzen(lage && lage.phase === "abstimmung"); }, 1500); }
+				if (d.phase === "gestoppt") { pulsSetzen(false); klang("gong"); }
+				if (d.phase === "bereit") { pulsSetzen(false); klang("wusch"); }
+			} else if (!phaseVorher && d.phase === "abstimmung") pulsSetzen(true);
+			if (d.phase !== "abstimmung") pulsSetzen(false);
+			if (d.phase !== phaseVorher && $("start-schicht").hidden === false && phaseVorher && !lobby) $("start-schicht").hidden = true;
+			phaseVorher = d.phase;
+
+			$("szene-lobby").hidden = !lobby;
+			$("szene-abst").hidden = lobby || d.phase === "ergebnis";
 			if (d.phase === "abstimmung") {
-				st.className = "status laeuft";
-				st.textContent = "Abstimmung läuft · Runde " + d.runde.nr + " · " + max + " " + stimmenWort(max) + " pro Person";
+				st.className = "phase-schild laeuft";
+				var r = restSek(d.countdown_ende);
+				st.textContent = r !== null && r <= 0 ? "Zeit ist um!" : "Abstimmung läuft";
+				$("abst-titel").innerHTML = "Jetzt abstimmen!<small>" + max + " " + stimmenWort(max) + " pro Person</small>";
 				steuerKnopf("stoppen", "Abstimmung stoppen");
 			} else if (d.phase === "gestoppt") {
-				st.className = "status"; st.textContent = "Abstimmung geschlossen · " + d.stimmen_gesamt + " " + stimmenWort(d.stimmen_gesamt);
-				steuerKnopf("zeigen", "Ergebnis zeigen");
+				st.className = "phase-schild"; st.textContent = "Abstimmung geschlossen";
+				$("abst-titel").textContent = "Gleich kommt die Auflösung …";
+				steuerKnopf("zeigen", "Auflösung starten");
 			} else if (d.phase === "ergebnis") {
-				st.className = "status"; st.textContent = "Ergebnis Runde " + (d.runde ? d.runde.nr : "");
+				st.className = "phase-schild"; st.textContent = d.buehne_frei ? "Bühne frei" : "Die Auflösung";
 				steuerKnopf(laeuftShow ? null : "weiter", "Nächste Runde");
 			} else {
-				st.className = "status"; st.textContent = "Scannt den Code und schaut euch die Begriffe an";
+				st.className = "phase-schild"; st.textContent = "Scannt den Code!";
 				steuerKnopf("starten", "Abstimmung starten");
 			}
+			$("b-stimmende").textContent = d.stimmende ? "von " + d.stimmende + " " + (d.stimmende === 1 ? "Gerät" : "Geräten") : "";
+			stimmenZeigen(d.stimmen_gesamt);
+			if (d.phase === "abstimmung" || d.phase === "gestoppt") liveZeigen(d);
+			endspurtPruefen(d);
+			uhrTick();
 
 			if (d.phase === "ergebnis" && d.runde && d.ergebnis) {
 				if (!gezeigt[d.runde.id] && !laeuftShow) { gezeigt[d.runde.id] = true; zeigeErgebnis(d); }
+				var tf = $("tafel");
+				tf.classList.toggle("ist-frei", !!d.buehne_frei);
+				$("tafel-frei").hidden = !d.buehne_frei;
+				if (d.buehne_frei) konfettiLaeuft = false;
 			} else if (!laeuftShow) {
 				$("show").hidden = true; $("tafel").hidden = true;
 			}
 		}
 
 		function zeigeErgebnis(d) {
-			laeuftShow = true;
-			var erg = (d.ergebnis || []).slice(0, 8);
-			var show = $("show"), bahn = $("balkenbahn"), sp = $("spannung");
+			var erg = (d.ergebnis || []).slice(0, aufPlaetze(d.ergebnis));
+			var show2 = $("show"), bahn = $("balkenbahn"), sp = $("spannung");
 			$("tafel").hidden = true;
-			show.hidden = false;
-			$("show-titel").textContent = "Runde " + d.runde.nr + ": das Ergebnis";
+			// Seite neu geladen, Auflösung längst vorbei: gleich die Tafel
+			var seit = d.ergebnis_seit ? serverJetzt() - Date.parse(d.ergebnis_seit) : 0;
+			if (erg.length && seit > aufDauer(d.ergebnis) + 2000) { tafelFuellen(d, d.ergebnis); $("tafel").hidden = false; return; }
+			laeuftShow = true;
+			steuerKnopf(null);
+			show2.hidden = false;
+			$("show-titel").textContent = "Die Auflösung · Runde " + d.runde.nr;
 			$("show-info").textContent = d.stimmen_gesamt + " " + stimmenWort(d.stimmen_gesamt) + " von " + d.stimmende + " " + (d.stimmende === 1 ? "Gerät" : "Geräten");
 			sp.textContent = "";
+			klang("wusch");
 			if (!erg.length) {
-				bahn.innerHTML = '<p style="font-size:3vw;text-align:center">Keine Stimmen in dieser Runde.</p>';
+				bahn.innerHTML = '<p style="font-size:5vh;text-align:center;font-weight:800">Keine Stimmen in dieser Runde.</p>';
 				laeuftShow = false; steuerKnopf("weiter", "Nächste Runde");
 				return;
 			}
-			var max = erg[0].stimmen;
+			var max = erg[0].stimmen, k = erg.length;
 			bahn.innerHTML = erg.map(function (e, i) {
 				return '<div class="bahn b-' + esc(e.bereich) + (i === 0 ? " spitze" : "") + '" data-i="' + i + '">' +
-					'<span class="platz">' + (i + 1) + '.</span><div class="spur"><div class="fuell" style="--farbe:var(--b-' + esc(e.bereich) + ')"></div><div class="name">' +
-					(i === 0 ? "???" : esc(e.titel)) + '</div></div><span class="anzahl">' + (i === 0 ? "" : e.stimmen) + "</span></div>";
+					'<span class="platz">' + (i + 1) + '</span><div class="spur"><div class="fuell" style="--farbe:var(--b-' + esc(e.bereich) + ')"></div><div class="name">' +
+					(i === 0 ? "? ? ?" : esc(e.titel)) + '</div></div><span class="anzahl">' + (i === 0 ? "" : e.stimmen) + "</span></div>";
 			}).join("");
 			var reihen = Array.prototype.slice.call(bahn.querySelectorAll(".bahn"));
-			// Von hinten nach vorn aufdecken, Platz 1 zuletzt.
-			var schritt = 900, rest = reihen.length - 1;
+			// Von hinten nach vorn: Platz k bis 2, dann Trommelwirbel und Platz 1.
 			reihen.slice(1).reverse().forEach(function (r, j) {
 				setTimeout(function () {
 					r.classList.add("da");
 					var e = erg[parseInt(r.getAttribute("data-i"), 10)];
-					setTimeout(function () { r.querySelector(".fuell").style.width = Math.max(6, Math.round(100 * e.stimmen / max)) + "%"; }, 120);
-					piep(330 + j * 40, 0.12, "square", 0.08);
-				}, 400 + j * schritt);
+					setTimeout(function () { r.querySelector(".fuell").style.width = Math.max(6, Math.round(100 * e.stimmen / max)) + "%"; }, 150);
+					klang("wusch");
+				}, AUF.intro + j * AUF.platz);
 			});
-			var tSpitze = 400 + rest * schritt + 300;
+			var tT = aufTrommel(k);
 			setTimeout(function () {
-				reihen[0].classList.add("da");
+				reihen[0].classList.add("da", "ratet");
 				sp.innerHTML = 'Und auf Platz 1<span class="punkt">.</span><span class="punkt" style="animation-delay:.2s">.</span><span class="punkt" style="animation-delay:.4s">.</span>';
-				trommelwirbel(2.6);
+				klang("trommel");
 				var f = reihen[0].querySelector(".fuell");
-				f.style.transition = "width 2.6s cubic-bezier(.5,0,.5,1)";
+				f.style.transition = "width " + (AUF.trommel / 1000) + "s cubic-bezier(.5,0,.5,1)";
 				setTimeout(function () { f.style.width = "100%"; }, 60);
-			}, tSpitze);
+			}, tT);
 			setTimeout(function () {
+				reihen[0].classList.remove("ratet");
 				reihen[0].querySelector(".name").textContent = erg[0].titel;
 				reihen[0].querySelector(".anzahl").textContent = erg[0].stimmen;
-				fanfare();
-				zeigeTafel(d, erg);
-			}, tSpitze + 2900);
+				klang("gewinner");
+				tafelFuellen(d, d.ergebnis);
+				setTimeout(function () {
+					$("show").hidden = true;
+					$("tafel").hidden = false;
+					konfetti();
+					laeuftShow = false;
+					steuerKnopf("weiter", "Nächste Runde");
+				}, AUF.tafel);
+			}, tT + AUF.trommel);
 		}
 
-		function zeigeTafel(d, erg) {
+		function tafelFuellen(d, erg) {
 			var e = erg[0];
 			$("tafel-runde").textContent = "Runde " + d.runde.nr;
 			var bm = $("tafel-bereich");
@@ -524,25 +903,20 @@
 				var mit = erg.filter(function (x, i) { return i > 0 && x.stimmen === e.stimmen; }).map(function (x) { return x.titel; });
 				gl.hidden = false; gl.textContent = "Gleichstand mit: " + mit.join(", ") + ". Die Moderation entscheidet.";
 			} else gl.hidden = true;
-			setTimeout(function () {
-				$("show").hidden = true;
-				$("tafel").hidden = false;
-				konfetti();
-				laeuftShow = false;
-				steuerKnopf("weiter", "Nächste Runde");
-			}, 900);
 		}
 
-		var pol = poller(function () { return rpc("jona_lage", { p_geraet: null, p_version: 0 }); }, render);
+		var pol = poller(function () { return rpc("jona_lage", { p_geraet: null, p_version: version }); }, render, 1000);
 	}
 
 	/* =====================================================================
-	 * 3. MODERATION
+	 * 3. MODERATION mit Show-Pult
 	 * ================================================================== */
 	function moderation() {
 		var wurzel = $("mod-inhalt");
 		var daten = null, version = -1, dirty = {};
-		var pol = null;
+		var pol = null, autoStopp = null;
+		var vorwahl = 0;
+		try { vorwahl = parseInt(localStorage.getItem("jona_countdown") || "0", 10) || 0; } catch (e) { /* egal */ }
 
 		$("pin-form").addEventListener("submit", function (evt) {
 			evt.preventDefault();
@@ -558,19 +932,36 @@
 			$("pin-form").hidden = true;
 			wurzel.hidden = false;
 			wurzel.innerHTML =
+				'<div class="panel pult"><h2>Show-Pult</h2><div id="m-steuer"></div></div>' +
 				'<div class="grid2">' +
-				'<div class="panel"><h2>Runde</h2><div id="m-steuer"></div></div>' +
 				'<div class="panel"><h2>Gewinner und Linkfundus</h2><div id="m-gewinner"><p class="leer">Noch keine Runde ausgewertet.</p></div></div>' +
+				'<div class="panel"><h2>Export fürs Handout</h2><textarea class="export" id="m-export" readonly></textarea>' +
+				'<div class="knopfzeile"><button type="button" class="btn klein" id="m-kopieren">Kopieren</button>' +
+				'<a class="btn klein" href="#buehne" target="_blank" rel="noopener">Bühne in neuem Fenster</a></div></div>' +
 				"</div>" +
-				'<div class="panel"><h2>Kacheln</h2><div class="filter">' +
-				'<button type="button" class="btn klein primaer" id="m-neu">＋ Neue Kachel</button>' +
+				'<div class="mod-unten"><div class="panel"><h2>Kacheln</h2><div class="filter">' +
+				'<button type="button" class="btn klein primaer" id="m-neu" data-akt="neu">＋ Neue Kachel</button>' +
 				'<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="m-nur-gruppe"> nur Vorschläge der Gruppe</label>' +
 				'<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="m-ausgeblendete" checked> ausgeblendete zeigen</label>' +
 				'</div><div id="m-neu-form" hidden></div><div id="m-liste"></div></div>' +
-				'<div class="panel"><h2>Export fürs Handout</h2><textarea class="export" id="m-export" readonly></textarea>' +
-				'<div class="knopfzeile"><button type="button" class="btn klein" id="m-kopieren">Kopieren</button>' +
-				'<a class="btn klein" href="#buehne" target="_blank" rel="noopener">Bühne in neuem Fenster</a></div></div>';
+				'<aside class="vorschau-panel"><details id="m-vorschau-auf" open><summary>So sehen es die Teilnehmenden</summary>' +
+				'<div class="gruppe-knoepfe"><button type="button" class="btn klein an" data-vorschau="ruhe">Vorschau: Ruhe</button>' +
+				'<button type="button" class="btn klein" data-vorschau="abstimmung">Vorschau: Abstimmung</button></div>' +
+				'<div class="handyrahmen"><iframe id="m-vorschau" title="Vorschau der Teilnehmeransicht" src="./?vorschau=ruhe"></iframe></div>' +
+				'<p class="leise">Live wie auf den Handys, ohne Gerätezählung. Die Abstimmungsvorschau ist nur Darstellung, es startet keine Runde.</p></details></aside></div>';
 			wurzel.addEventListener("click", klick);
+			wurzel.addEventListener("click", function (evt) {
+				var v = evt.target.closest("[data-vorschau]");
+				if (!v) return;
+				Array.prototype.forEach.call(wurzel.querySelectorAll("[data-vorschau]"), function (b) { b.classList.toggle("an", b === v); });
+				$("m-vorschau").src = "./?vorschau=" + v.getAttribute("data-vorschau");
+			});
+			if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) $("m-vorschau-auf").open = false;
+			wurzel.addEventListener("change", function (evt) {
+				if (evt.target.id === "m-laut") {
+					modRpc("jona_mod_show", { p_aktion: "lautstaerke", p_zahl: parseInt(evt.target.value, 10) }).then(function (r) { meld(r.ok ? "Lautstärke gesetzt." : fehlerText(r), r.ok); pol.jetzt(); });
+				}
+			});
 			wurzel.addEventListener("input", function (evt) {
 				var z = evt.target.closest(".zeile[data-id]");
 				if (z) { dirty[z.getAttribute("data-id")] = true; z.querySelector(".dirty").hidden = false; }
@@ -584,33 +975,74 @@
 			});
 			pol = poller(function () { return rpc("jona_mod_lage", { p_pin: pinHolen() }); }, function (d) {
 				if (!d.ok) { $("pin-form").hidden = false; wurzel.hidden = true; return; }
+				zeitAbgleich(d);
 				daten = d; renderSteuer(); renderGewinner(); renderListe(); renderExport();
 			});
+			setInterval(uhrTick, 250);
 		}
 
 		function kachel(id) { return (daten.kacheln || []).filter(function (k) { return k.id === id; })[0]; }
 
+		function uhrTick() {
+			if (!daten) return;
+			var el = $("m-uhr");
+			var r = daten.phase === "abstimmung" ? restSek(daten.countdown_ende) : null;
+			if (el) el.textContent = r === null ? "offen" : r > 0 ? Math.ceil(r) + " s" : "Zeit um";
+			// Countdown abgelaufen: Abstimmung selbst stoppen (zwei offene Pulte stören sich nicht, das zweite bekommt keine_abstimmung).
+			if (r !== null && r < -1.5 && autoStopp !== daten.countdown_ende) {
+				autoStopp = daten.countdown_ende;
+				modRpc("jona_mod_runde_stoppen").then(function () { pol.jetzt(); }).catch(function () { autoStopp = null; });
+			}
+		}
+
+		function knopf(akt, text, extra, an) {
+			return '<button type="button" class="btn' + (extra ? " " + extra : "") + (an ? " an" : "") + '" data-akt="' + akt + '"' + (extra && extra.indexOf("dis") !== -1 ? " disabled" : "") + ">" + text + "</button>";
+		}
+
 		function renderSteuer() {
 			var d = daten, el = $("m-steuer");
-			var phaseText = { bereit: "bereit", abstimmung: "Abstimmung läuft", gestoppt: "gestoppt", ergebnis: "Ergebnis wird gezeigt" }[d.phase];
+			var phaseText = { bereit: "bereit", abstimmung: "Abstimmung läuft", gestoppt: "gestoppt", ergebnis: d.buehne_frei ? "Bühne frei" : "Auflösung" }[d.phase];
 			var runde = d.runden.filter(function (r) { return r.id === d.runde_id; })[0];
-			var h = '<p><span class="phase ' + d.phase + '">' + phaseText + "</span> " + (runde ? "Runde " + runde.nr : "") +
-				" · " + d.geraete + " Geräte aktiv · " + d.stimmen_gesamt + " Stimmen von " + d.stimmende + " Geräten</p>";
-			h += '<p>Stimmen je Person: <button type="button" class="btn klein' + (d.stimmen_pro_person === 1 ? " primaer" : "") + '" data-akt="n1"' + (d.phase === "abstimmung" ? " disabled" : "") + '>1</button> ' +
-				'<button type="button" class="btn klein' + (d.stimmen_pro_person === 3 ? " primaer" : "") + '" data-akt="n3"' + (d.phase === "abstimmung" ? " disabled" : "") + ">3</button></p>";
+			var abst = d.phase === "abstimmung";
+			var h = '<p><span class="phase ' + d.phase + '">' + phaseText + "</span> " + (runde ? "Runde " + runde.nr : "") + "</p>";
+			h += '<div class="zahlen">' +
+				'<div class="' + (d.geraete ? "heiss" : "") + '"><b>' + d.geraete + "</b><small>Geräte aktiv</small></div>" +
+				"<div><b>" + d.geraete_gesamt + "</b><small>sind dabei (Bühne)</small></div>" +
+				'<div class="' + (abst ? "heiss" : "") + '"><b>' + d.stimmen_gesamt + "</b><small>Stimmen</small></div>" +
+				"<div><b>" + d.stimmende + "</b><small>Stimmende</small></div>" +
+				'<div><b id="m-uhr">–</b><small>Countdown</small></div></div>';
+			h += '<div class="gruppe-knoepfe"><span>Stimmen je Person</span>' +
+				knopf("n1", "1", "klein" + (d.stimmen_pro_person === 1 ? " primaer" : "") + (abst ? " dis" : "")) +
+				knopf("n3", "3", "klein" + (d.stimmen_pro_person === 3 ? " primaer" : "") + (abst ? " dis" : "")) + "</div>";
+			h += '<div class="gruppe-knoepfe"><span>' + (abst ? "Countdown jetzt" : "Countdown beim Start") + "</span>" +
+				[0, 30, 60, 90].map(function (n) { return '<button type="button" class="btn klein' + (vorwahl === n ? " an" : "") + '" data-akt="cd" data-n="' + n + '">' + (n ? n + " s" : "offen") + "</button>"; }).join("") + "</div>";
 			h += '<div class="knopfzeile">';
-			if (d.phase === "abstimmung") h += '<button type="button" class="btn primaer" data-akt="stoppen">Abstimmung stoppen</button>';
-			else if (d.phase === "gestoppt") h += '<button type="button" class="btn primaer" data-akt="zeigen">Ergebnis zeigen</button>';
-			if (d.phase !== "abstimmung") h += '<button type="button" class="btn' + (d.phase === "bereit" ? " primaer" : "") + '" data-akt="starten">Neue Runde starten</button>';
-			if (d.phase === "gestoppt" || d.phase === "ergebnis") h += '<button type="button" class="btn" data-akt="weiter">Nächste Runde (Gewinner → besprochen)</button>';
-			h += '</div><p class="meldung" id="m-meldung"></p>';
+			if (d.phase === "bereit") h += knopf("starten", "▶ Runde starten", "primaer gross");
+			if (abst) h += knopf("endspurt", "⚡ Endspurt", "gross") + knopf("stoppen", "■ Stopp", "primaer gross");
+			if (d.phase === "gestoppt") h += knopf("zeigen", "🥁 Auflösung starten", "primaer gross");
+			if (d.phase === "ergebnis") h += knopf("buehnefrei", d.buehne_frei ? "Bühne frei ✓" : "Bühne frei", "gross" + (d.buehne_frei ? "" : " primaer"));
+			if (d.phase === "gestoppt" || d.phase === "ergebnis") h += knopf("weiter", "Nächste Runde (Gewinner → besprochen)", "gross");
+			if (d.phase === "ergebnis") h += knopf("starten", "Neue Runde ohne Markieren", "klein");
+			h += "</div>";
+			h += '<div class="gruppe-knoepfe"><span>Beamer</span>' +
+				knopf("balken", d.balken_sichtbar ? "Balken: sichtbar" : "Balken: verdeckt", "klein", d.balken_sichtbar) +
+				knopf("ton", d.ton_an ? "Ton: an" : "Ton: aus", "klein", d.ton_an) +
+				'<input type="range" id="m-laut" min="0" max="100" step="5" value="' + d.lautstaerke + '" aria-label="Lautstärke Beamer"><span class="leise">' + d.lautstaerke + " %</span></div>";
+			h += '<div class="gruppe-knoepfe"><span>Vor dem Seminar</span>' + knopf("reset", "Gerätezähler zurücksetzen", "klein") +
+				'<span class="leise">leert nur die Geräteliste, Vorschläge bleiben</span></div>';
+			h += '<p class="meldung" id="m-meldung"></p>';
 			if (d.phase !== "bereit") {
 				var z = d.zaehlung || {};
 				var ids = Object.keys(z).sort(function (a, b) { return z[b] - z[a]; });
 				h += '<table class="zaehltab">' + (ids.length ? ids.map(function (id) { var k = kachel(id); return "<tr><td>" + esc(k ? k.titel : id) + "</td><td>" + z[id] + "</td></tr>"; }).join("") : '<tr><td class="leer">noch keine Stimmen</td><td></td></tr>') + "</table>";
 			}
-			var sig = JSON.stringify([d.phase, d.runde_id, d.stimmen_pro_person, d.geraete, d.stimmen_gesamt, d.zaehlung]);
-			if (el.getAttribute("data-sig") !== sig) { el.innerHTML = h; el.setAttribute("data-sig", sig); }
+			var sig = JSON.stringify([d.phase, d.runde_id, d.stimmen_pro_person, d.geraete, d.geraete_gesamt, d.stimmen_gesamt, d.zaehlung, d.balken_sichtbar, d.ton_an, d.lautstaerke, d.buehne_frei, vorwahl]);
+			if (el.getAttribute("data-sig") !== sig) {
+				var meldung = $("m-meldung"), alt = meldung ? [meldung.className, meldung.textContent] : null;
+				el.innerHTML = h; el.setAttribute("data-sig", sig);
+				if (alt) { $("m-meldung").className = alt[0]; $("m-meldung").textContent = alt[1]; }
+				uhrTick();
+			}
 		}
 
 		function renderGewinner() {
@@ -692,7 +1124,24 @@
 			var id = zeile ? zeile.getAttribute("data-id") : b.getAttribute("data-id");
 			var p;
 			if (akt === "n1" || akt === "n3") p = modRpc("jona_mod_stimmen_setzen", { p_n: akt === "n1" ? 1 : 3 });
-			else if (akt === "starten") p = modRpc("jona_mod_runde_starten");
+			else if (akt === "starten") p = modRpc("jona_mod_runde_starten").then(function (r) {
+				if (r.ok && vorwahl) return modRpc("jona_mod_show", { p_aktion: "countdown", p_zahl: vorwahl });
+				return r;
+			});
+			else if (akt === "cd") {
+				vorwahl = parseInt(b.getAttribute("data-n"), 10) || 0;
+				try { localStorage.setItem("jona_countdown", String(vorwahl)); } catch (e) { /* egal */ }
+				if (daten.phase === "abstimmung") p = modRpc("jona_mod_show", { p_aktion: "countdown", p_zahl: vorwahl });
+				else { renderSteuer(); return; }
+			}
+			else if (akt === "endspurt") p = modRpc("jona_mod_show", { p_aktion: "endspurt" });
+			else if (akt === "balken") p = modRpc("jona_mod_show", { p_aktion: "balken", p_zahl: daten.balken_sichtbar ? 0 : 1 });
+			else if (akt === "ton") p = modRpc("jona_mod_show", { p_aktion: "ton", p_zahl: daten.ton_an ? 0 : 1 });
+			else if (akt === "buehnefrei") p = modRpc("jona_mod_show", { p_aktion: "buehne_frei", p_zahl: daten.buehne_frei ? 0 : 1 });
+			else if (akt === "reset") {
+				if (!window.confirm("Gerätezähler leeren? Vorschläge und Stimmen bleiben. Offene Handys zählen sich in wenigen Sekunden neu.")) return;
+				p = modRpc("jona_mod_geraete_zuruecksetzen");
+			}
 			else if (akt === "stoppen") p = modRpc("jona_mod_runde_stoppen");
 			else if (akt === "zeigen") p = modRpc("jona_mod_ergebnis_zeigen");
 			else if (akt === "weiter") p = modRpc("jona_mod_naechste_runde", { p_gewinner_besprochen: true });
