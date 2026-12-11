@@ -1,0 +1,255 @@
+/*
+ * Grundgestaltung für Datenfreunde-Anwendungen.
+ *
+ * Farben, Schriften, Abstände und Rahmenbreiten stammen aus dem Design System:
+ * suva-df/datenfreunde-design-system, Datei material/design-tokens.json.
+ * Namen und Werte absichtlich unverändert übernommen, damit ein späterer
+ * Abgleich mit dem Design System offensichtlich bleibt.
+ *
+ * Hier stehen nur die geteilten Grundlagen. Anwendungsspezifisches gehört in
+ * assets/css/app.css, damit diese Datei beim nächsten Abgleich mit dem Design
+ * System ohne Nachdenken ersetzbar bleibt.
+ */
+
+:root {
+	/* --- Farben (Design System) --- */
+	--color-black: #262626; /* Primaere Textfarbe, Navigation */
+	--color-yellow: #f2c029; /* Marken-Akzentfarbe, aktiver Zustand, Deko */
+	--color-blue: #65768c; /* Links, sekundaere Elemente */
+	--color-blue-light: #8697a6; /* Hover-States, Highlights */
+	--color-brown: #a69485; /* Footer-Hintergrund */
+	--color-white: #ffffff; /* Hintergrund, helle Flaechen */
+	--color-grey: #cccccc; /* Trennlinien, dekorative Elemente */
+
+	/* --- Typografie (Design System) --- */
+	--font-headline: 'Archivo', sans-serif;
+	--font-body: 'Source Sans Pro', sans-serif;
+	--font-weight-regular: 400;
+	--font-weight-bold: 700;
+
+	/* --- Abstaende und Rahmen (Design System) --- */
+	--spacing-xs: 10px;
+	--spacing-sm: 15px;
+	--spacing-md: 30px;
+	--spacing-lg: 50px;
+	--spacing-xl: 80px;
+	--border-width-btn: 3px;
+	--border-width-deco: 4px;
+	--shadow-card: 2px 2px 2px 1px rgba(0, 0, 0, 0.4);
+
+	/* --- Anwendungsspezifisch --- */
+	--code-backdrop: #f5f3f0;
+	--gutter: 16px;
+}
+
+/* Geladen sind nur die Schnitte 400 und 700. Ein anderes Gewicht liesse der
+ * Browser kuenstlich fetten — deshalb nie 600 oder 800 verwenden. */
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	/* Sicherung: waechst ein Element ueber die Fensterbreite hinaus, wird das
+	 * Dokument breiter als das Fenster — und alles rechts Positionierte rutscht
+	 * mit hinaus. Ein Klassiker bei schmalen Kopfzeilen. */
+	overflow-x: hidden;
+	background: var(--color-white);
+	color: var(--color-black);
+	font-family: var(--font-body), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	font-size: 16px;
+	line-height: 1.55;
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-headline);
+	font-weight: var(--font-weight-bold);
+	margin: 0;
+}
+
+h1 {
+	font-size: 30px;
+	text-transform: uppercase;
+	letter-spacing: 0.01em;
+}
+
+h2 {
+	font-size: 20px;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+/* Der Slash aus dem Logo, als dekorative Unterstreichung eines Schluesselworts.
+ * Wird gegenueber einem staerkeren Schriftschnitt bevorzugt, weil Archivo nur
+ * im Schnitt 700 geladen ist. */
+.subject {
+	border-bottom: var(--border-width-deco) solid var(--color-yellow);
+	padding-bottom: 1px;
+}
+
+a {
+	color: var(--color-black);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+}
+
+a:hover {
+	text-decoration-color: var(--color-yellow);
+	text-decoration-thickness: 3px;
+}
+
+/* ---------- Kopfzeile ---------- */
+
+header.df {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 0 var(--gutter);
+	height: 56px;
+	background: var(--color-white);
+	border-bottom: 2px solid var(--color-black);
+	/* Der Titel darf schrumpfen statt die Kopfzeile ueber die Fensterbreite zu
+	 * schieben. min-width: 0 ist dafuer zwingend — ohne das greift
+	 * text-overflow in einem Flex-Element nicht. */
+	overflow: hidden;
+}
+
+header.df .brand {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	text-decoration: none;
+}
+
+header.df .brand img {
+	height: 26px;
+	width: auto;
+	display: block;
+}
+
+header.df h1 {
+	font-size: 17px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+header.df nav {
+	margin-left: auto;
+	flex: 0 0 auto;
+}
+
+header.df nav ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	gap: 8px;
+}
+
+header.df nav a {
+	display: inline-block;
+	padding: 5px 11px;
+	font-size: 13px;
+	font-weight: var(--font-weight-bold);
+	text-decoration: none;
+	border: 1px solid var(--color-black);
+	background: var(--color-white);
+	white-space: nowrap;
+}
+
+header.df nav a:hover {
+	background: var(--color-yellow);
+}
+
+/* Im Rahmen wird die Kopfzeile ausgeblendet, damit sie nicht mit der Navigation
+ * der einbettenden Seite kollidiert. ACHTUNG: Damit verschwindet auch jeder
+ * Verweis darin — Impressum und Quellen brauchen deshalb einen zweiten Weg, der
+ * im Rahmen sichtbar bleibt. Siehe README, Abschnitt Pflichtangaben. */
+html.in-frame header.df {
+	display: none;
+}
+
+/* ---------- Fußzeile mit Pflichtangaben ---------- */
+
+footer.df {
+	padding: var(--spacing-sm) var(--gutter);
+	border-top: 2px solid var(--color-black);
+	font-size: 13px;
+	color: var(--color-blue);
+}
+
+footer.df a {
+	color: var(--color-blue);
+}
+
+/* ---------- Bausteine ---------- */
+
+.card {
+	background: var(--color-white);
+	border: 2px solid var(--color-black);
+	box-shadow: var(--shadow-card);
+	padding: 12px 14px;
+}
+
+/* Buttons: Das Design System zeichnet sie mit gelbem Rahmen UND gelber Schrift.
+ * Auf weissem Grund erreicht Gelb nur etwa 1,9:1 Kontrast und ist damit
+ * unlesbar. Auf hellen Flaechen deshalb Schwarz fuer Rahmen und Schrift, Gelb
+ * ausschliesslich fuer den aktiven Zustand. */
+.btn {
+	display: inline-block;
+	padding: 8px 18px;
+	background: var(--color-black);
+	color: var(--color-white);
+	border: 2px solid var(--color-black);
+	font-weight: var(--font-weight-bold);
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	text-decoration: none;
+}
+
+.btn:hover {
+	background: var(--color-yellow);
+	color: var(--color-black);
+}
+
+.btn.is-active {
+	background: var(--color-yellow);
+	color: var(--color-black);
+}
+
+code {
+	padding: 1px 5px;
+	background: var(--code-backdrop);
+	border: 1px solid var(--color-grey);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.86em;
+}
+
+pre {
+	margin: 10px 0;
+	padding: 12px 14px;
+	background: var(--code-backdrop);
+	border: 1px solid var(--color-grey);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12.5px;
+	line-height: 1.5;
+	overflow-x: auto;
+}
+
+@media (max-width: 460px) {
+	/* Bei dieser Breite bleibt kein Platz fuer Logo, Titel und Navigation. */
+	header.df h1 {
+		display: none;
+	}
+}

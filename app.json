@@ -1,0 +1,11 @@
+{
+  "slug": "SLUG",
+  "name": "PROJEKTTITEL",
+  "description": "EIN SATZ, WAS DIESE ANWENDUNG ZEIGT.",
+  "status": "entwurf",
+  "owner": "marco",
+  "created": "JJJJ-MM-TT",
+  "data_sources": [],
+  "commercial": false,
+  "review_after": "JJJJ-MM-TT"
+}

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<title>Layout-Regressionstests</title>
+	<meta name="robots" content="noindex">
+	<style>
+		body { font-family: ui-monospace, Menlo, monospace; font-size: 13px; margin: 12px; background: #fff; color: #000; }
+		#frames { position: absolute; left: -20000px; top: 0; }
+		#frames iframe { border: 0; display: block; }
+		pre { white-space: pre-wrap; }
+	</style>
+</head>
+<body>
+<h1>Layout-Regressionstests</h1>
+<pre id="results">läuft …</pre>
+<div id="frames"></div>
+
+<script>
+/* ============================================================================
+ * KONFIGURATION — hier anpassen, der Rest bleibt wie er ist.
+ * ========================================================================= */
+
+/* Seiten, die geprüft werden. Jede einzeln teilbare Seite gehört hier hinein. */
+var PAGES = ['../index.html'];
+
+/* Sichtbare Kästen, die sich nie überlagern und nie aus dem Sichtbereich ragen
+ * dürfen. Nur echte Kästen eintragen — keine transparenten Container ohne
+ * Zeigerereignisse, die bauartbedingt große Flächen einnehmen. */
+var BOXES = ['header.df', 'footer.df'];
+
+/* Optional: ein Element, das einen Mindestanteil des Rahmens einnehmen muss.
+ * Für Karten und Diagramme gedacht — fängt den Fall, dass die Zoomstufe oder
+ * die Größenberechnung fehlschlägt und der Inhalt auf wenige Pixel schrumpft.
+ * null = Prüfung überspringen. */
+var CONTENT = { selector: '#app', minShare: 0.10 };
+
+/* Element, das die Route zu Quellen und Lizenz öffnet. Pflicht: im Rahmen wird
+ * die Kopfzeile ausgeblendet, die Angaben müssen trotzdem erreichbar bleiben. */
+var LEGAL_ROUTE = '#footer-info, #button-info, .attr-info';
+var LEGAL_PANEL = '#info';
+
+/* Pflicht-Verweise, die auf jeder Seite vorhanden sein müssen. */
+var REQUIRED_LINKS = ['datenfreunde.com/impressum'];
+
+/* ========================================================================= */
+
+var VIEWPORTS = [
+	{ name: '360x640 Telefon', w: 360, h: 640 },
+	{ name: '400x720 Hochformat', w: 400, h: 720 },
+	{ name: '500x400 flach', w: 500, h: 400 },
+	{ name: '960x540 Querformat', w: 960, h: 540 },
+	{ name: '1280x800 Vollbild', w: 1280, h: 800 },
+	/* Rahmen, der seine Größe erst nach dem Laden bekommt. Ohne diesen Fall
+	 * bleibt die CONTENT-Prüfung wirkungslos: berechnet eine Bibliothek ihre
+	 * Maße aus der Containergröße und steht die noch nicht fest, fällt sie auf
+	 * einen Minimalwert zurück — bei sofort bemaßten Rahmen tritt das nie auf. */
+	{ name: '470x470 Größe erst nach dem Laden', w: 470, h: 470, lateSize: true }
+];
+
+var lines = [];
+var pass = 0;
+var fail = 0;
+
+function check(label, ok, detail) {
+	if (ok) { pass++; lines.push('PASS ' + label); }
+	else { fail++; lines.push('FAIL ' + label + (detail ? ' — ' + detail : '')); }
+}
+
+function rect(el) {
+	var r = el.getBoundingClientRect();
+	return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
+}
+
+function overlap(a, b) {
+	/* Ein Pixel Toleranz: aneinander anliegende Kanten sind keine Überlagerung. */
+	var x = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+	var y = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+	return x > 1 && y > 1 ? Math.round(x) + '×' + Math.round(y) + ' px' : null;
+}
+
+function visible(el) {
+	if (!el) return false;
+	var r = rect(el);
+	var cs = getComputedStyle(el);
+	return r.w > 0 && r.h > 0 && cs.visibility !== 'hidden' &&
+		cs.display !== 'none' && parseFloat(cs.opacity) > 0.05;
+}
+
+/* Erste nicht durchsichtige Hintergrundfarbe die Elternkette hinauf. Nötig,
+ * weil ein Element mit durchsichtigem Hintergrund die Farbe des Vorfahren
+ * zeigt — so entsteht weiße Schrift auf weißem Grund. */
+function effectiveBackground(el, win) {
+	var node = el;
+	while (node && node !== win.document.documentElement) {
+		var bg = win.getComputedStyle(node).backgroundColor;
+		if (bg && bg !== 'transparent' && !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(bg)) return bg;
+		node = node.parentElement;
+	}
+	return 'rgb(255, 255, 255)';
+}
+
+function rgb(str) {
+	var m = String(str).match(/(\d+(?:\.\d+)?)/g);
+	return m ? m.slice(0, 3).map(Number) : null;
+}
+
+/* Grobe Helligkeitsdifferenz — kein Ersatz für eine Kontrastmessung nach WCAG,
+ * aber findet Schrift, die auf ihrem Grund ganz verschwindet. */
+function tooSimilar(fg, bg) {
+	var a = rgb(fg), b = rgb(bg);
+	if (!a || !b) return false;
+	return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 40;
+}
+
+function testFrame(page, vp, win, doc) {
+	var tag = page.replace('../', '') + ' @ ' + vp.name;
+	var view = { l: 0, t: 0, r: vp.w, b: vp.h };
+
+	/* 1. Kein waagerechtes Überlaufen. Wächst ein Element über die Breite
+	 *    hinaus, rutscht alles rechts Positionierte mit hinaus. */
+	var de = doc.documentElement;
+	check(tag + ' | kein waagerechtes Überlaufen',
+		de.scrollWidth <= de.clientWidth + 1,
+		'scrollWidth ' + de.scrollWidth + ' > clientWidth ' + de.clientWidth);
+
+	/* 2. Kästen im Sichtbereich und ohne Überlagerung. */
+	var found = {};
+	BOXES.forEach(function (sel) {
+		var el = doc.querySelector(sel);
+		if (!visible(el)) return;
+		found[sel] = rect(el);
+		var r = found[sel];
+		check(tag + ' | ' + sel + ' im Sichtbereich',
+			r.l >= -1 && r.t >= -1 && r.r <= view.r + 1 && r.b <= view.b + 1,
+			'links ' + Math.round(r.l) + ' oben ' + Math.round(r.t) +
+			' rechts ' + Math.round(r.r) + ' unten ' + Math.round(r.b));
+	});
+	var keys = Object.keys(found);
+	for (var i = 0; i < keys.length; i++) {
+		for (var j = i + 1; j < keys.length; j++) {
+			var o = overlap(found[keys[i]], found[keys[j]]);
+			check(tag + ' | ' + keys[i] + ' überlagert ' + keys[j] + ' nicht', !o, o);
+		}
+	}
+
+	/* 3. Inhalt füllt den Rahmen. */
+	if (CONTENT && CONTENT.selector) {
+		var content = doc.querySelector(CONTENT.selector);
+		check(tag + ' | ' + CONTENT.selector + ' vorhanden', !!content);
+		if (content) {
+			var cb = rect(content);
+			var share = Math.max(cb.w / vp.w, cb.h / vp.h);
+			check(tag + ' | Inhalt füllt den Rahmen', share >= CONTENT.minShare,
+				'größte Ausdehnung nur ' + (share * 100).toFixed(1) + ' % (' +
+				Math.round(cb.w) + '×' + Math.round(cb.h) + ' px)');
+		}
+	}
+
+	/* 4. Quellen und Lizenz erreichbar — auch im Rahmen, wo die Kopfzeile
+	 *    ausgeblendet wird. Das ist der Punkt, an dem CC-BY-Anwendungen sonst
+	 *    ihre Attribution verlieren. */
+	var route = doc.querySelector(LEGAL_ROUTE);
+	check(tag + ' | Route zu Quellen und Lizenz vorhanden', !!route);
+	if (route) {
+		route.click();
+		var panel = doc.querySelector(LEGAL_PANEL);
+		check(tag + ' | Kasten öffnet sich', !!panel && visible(panel));
+		var closer = doc.querySelector(LEGAL_PANEL + ' .overlay-close');
+		check(tag + ' | Schließen-Knopf sichtbar', visible(closer));
+		if (closer) {
+			var cs = win.getComputedStyle(closer);
+			check(tag + ' | Schließen-Knopf lesbar',
+				!tooSimilar(cs.color, effectiveBackground(closer, win)),
+				'Schrift ' + cs.color + ' auf ' + effectiveBackground(closer, win));
+		}
+		if (panel && visible(panel)) route.click();
+	}
+
+	/* 5. Pflicht-Verweise vorhanden. */
+	REQUIRED_LINKS.forEach(function (needle) {
+		var hit = Array.prototype.some.call(doc.querySelectorAll('a[href]'), function (a) {
+			return a.getAttribute('href').indexOf(needle) !== -1;
+		});
+		check(tag + ' | Verweis auf ' + needle, hit);
+	});
+
+	/* 6. Im Rahmen erkannt — macht Prüfung 4 zur Pflicht. */
+	check(tag + ' | Rahmen erkannt', doc.documentElement.classList.contains('in-frame'));
+}
+
+function run() {
+	var host = document.getElementById('frames');
+	var jobs = [];
+
+	PAGES.forEach(function (page) {
+		VIEWPORTS.forEach(function (vp) {
+			var f = document.createElement('iframe');
+			if (vp.lateSize) {
+				f.width = 0; f.height = 0;
+				f.style.width = '0px'; f.style.height = '0px';
+			} else {
+				f.width = vp.w; f.height = vp.h;
+			}
+			f.src = page;
+			host.appendChild(f);
+			if (vp.lateSize) {
+				setTimeout(function () {
+					f.width = vp.w; f.height = vp.h;
+					f.style.width = vp.w + 'px'; f.style.height = vp.h + 'px';
+				}, 1200);
+			}
+			jobs.push({ page: page, vp: vp, frame: f });
+		});
+	});
+
+	setTimeout(function () {
+		jobs.forEach(function (job) {
+			try {
+				testFrame(job.page, job.vp, job.frame.contentWindow, job.frame.contentDocument);
+			} catch (err) {
+				check(job.page + ' @ ' + job.vp.name + ' | Prüfung durchgelaufen', false, String(err));
+			}
+		});
+		lines.push('DONE ' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
+		document.getElementById('results').textContent = lines.join('\n');
+		document.title = fail ? 'FEHLGESCHLAGEN' : 'BESTANDEN';
+	}, 6000);
+}
+
+run();
+</script>
+</body>
+</html>

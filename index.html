@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+
+	<!-- ============================================================
+	     ANPASSEN: Titel, Beschreibung und Adresse.
+	     Die og-Angaben MÜSSEN absolut sein und auf jeder einzeln teilbaren
+	     Seite stehen. Vorschau-Crawler von LinkedIn, Bluesky und Mastodon
+	     führen kein JavaScript aus — eine Weiterleitungsseite erzeugt eine
+	     leere Vorschaukarte.
+	     ============================================================ -->
+	<title>PROJEKTTITEL — Datenfreunde</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="description" content="EIN SATZ, WAS DIESE ANWENDUNG ZEIGT.">
+	<meta name="author" content="Datenfreunde">
+
+	<meta property="og:title" content="PROJEKTTITEL">
+	<meta property="og:type" content="website">
+	<meta property="og:description" content="EIN SATZ, WAS DIESE ANWENDUNG ZEIGT.">
+	<meta property="og:image" content="https://SLUG.apps.datenfreunde.com/assets/img/preview.png">
+	<meta property="og:url" content="https://SLUG.apps.datenfreunde.com/">
+	<meta name="twitter:card" content="summary_large_image">
+
+	<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+	<link rel="stylesheet" href="assets/vendor/fonts/fonts.css">
+	<link rel="stylesheet" href="assets/css/base.css">
+	<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="df">
+	<a class="brand" href="https://www.datenfreunde.com/" target="_blank" rel="noopener" title="Datenfreunde">
+		<img src="assets/img/df-logo.svg" alt="Datenfreunde">
+	</a>
+	<h1><span class="subject">SCHLÜSSELWORT</span> restlicher Titel</h1>
+	<nav>
+		<ul>
+			<li><a id="button-info" href="javascript:;">Info &amp; Quellen</a></li>
+			<li><a href="./beispiel.html">Einbetten</a></li>
+		</ul>
+	</nav>
+</header>
+
+<main id="main">
+
+	<!-- ============================================================
+	     ANPASSEN: Hier kommt die eigentliche Anwendung hin.
+	     ============================================================ -->
+	<div id="app">
+		<p style="padding: var(--spacing-md)">
+			Platzhalter. Der Inhalt gehört hierher.
+		</p>
+	</div>
+
+	<!-- Info-Kasten. Trägt Quellen, Grenzen der Darstellung und die
+	     Pflichtangaben. Bleibt auch im eingebetteten Zustand erreichbar,
+	     wenn die Anwendung einen Verweis darauf an einer Stelle setzt, die
+	     im Rahmen sichtbar ist — siehe README. -->
+	<div id="info" class="overlay" hidden>
+		<h2>Was diese Anwendung zeigt</h2>
+		<p>ANPASSEN: Was sie zeigt, woraus, und was sie ausdrücklich nicht zeigt.</p>
+
+		<h3>Grenzen der Darstellung</h3>
+		<p>
+			ANPASSEN. Interpolierte Werte, Erfassungsgrenzen, Stichtage — alles, was ein Leser
+			für eine faire Einordnung braucht. Diese Zeile nicht leer lassen: fehlende Grenzen
+			sind der häufigste Weg, mit korrekten Daten falsche Aussagen zu erzeugen.
+		</p>
+
+		<h3>Quellen und Lizenzen</h3>
+		<p>ANPASSEN: Datenquelle mit Lizenz, Kartengrundlage, sonstige Zulieferungen.</p>
+		<p>
+			Diese Anwendung steht unter
+			<a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener">CC BY 3.0</a>.
+		</p>
+		<p>Diese Seite bindet keine Zähldienste ein und setzt keine Cookies.</p>
+		<p>
+			Herausgeber und verantwortlich für den Inhalt:
+			<a href="https://www.datenfreunde.com/impressum" target="_blank" rel="noopener">Impressum der Datenfreunde</a>
+		</p>
+		<p><a href="javascript:;" class="overlay-close btn">Schließen</a></p>
+	</div>
+
+</main>
+
+<!-- Pflichtangaben. Bei einer randlosen Anwendung ohne Fußzeile gehört der
+     Impressum-Verweis stattdessen in die Herkunfts- oder Attributionszeile —
+     sie ist dort die faktische Fußzeile und bleibt im Rahmen sichtbar. -->
+<footer class="df">
+	<a href="https://www.datenfreunde.com/impressum" target="_blank" rel="noopener">Impressum</a> ·
+	<a href="javascript:;" id="footer-info">Quellen und Lizenzen</a> ·
+	<a href="https://www.datenfreunde.com/" target="_blank" rel="noopener">Datenfreunde</a>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

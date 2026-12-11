@@ -1,0 +1,45 @@
+/*
+ * Anwendungsspezifische Gestaltung.
+ *
+ * Bewusst getrennt von base.css: die Grundlagen dort stammen aus dem Design
+ * System und sollen beim naechsten Abgleich ohne Nachdenken ersetzbar bleiben.
+ * Alles Projekteigene gehoert hierher.
+ */
+
+#main {
+	min-height: calc(100vh - 56px - 52px);
+}
+
+/* Ueberlagerung fuer Info- und Teilen-Kaesten. */
+.overlay {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	z-index: 950;
+	width: min(620px, calc(100% - 32px));
+	max-height: calc(100% - 32px);
+	overflow-y: auto;
+	background: var(--color-white);
+	border: 2px solid var(--color-black);
+	box-shadow: 0 8px 40px rgba(0, 0, 0, 0.28);
+	padding: 24px 26px;
+}
+
+.overlay[hidden] {
+	display: none;
+}
+
+.overlay h3 {
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	margin: 20px 0 6px;
+	padding-top: 12px;
+	border-top: 1px solid var(--color-grey);
+}
+
+.overlay p {
+	margin: 0 0 10px;
+	font-size: 14px;
+}
